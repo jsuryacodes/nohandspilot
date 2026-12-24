@@ -143,7 +143,7 @@ export function useMac({ show = [], pace = 1.6 }: { show?: string[]; pace?: numb
     if (yours || !watched || !list) return;
     let stop = false;
     const play = async () => {
-      await sleep(500);
+      await sleep(300);
       for (const command of list.split('\n')) {
         if (stop) return;
         await say(command, true);

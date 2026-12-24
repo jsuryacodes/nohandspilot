@@ -14,13 +14,14 @@ export function Story() {
           Why I built it
         </h2>
         <p className="text-[clamp(2.25rem,1.1rem+4.6vw,5.25rem)] leading-none tracking-[-0.026em] text-balance text-ink">
-          <span className="quiet">On 17 October</span> <span className="loud">I skidded off my scooter.</span>
+          <span className="quiet">On 17 October</span>{' '}
+          <span className="loud">I skidded off my scooter.</span>
         </p>
         <div className="mt-8 grid gap-x-14 gap-y-5 text-lead md:grid-cols-2">
           <p className="max-w-[46ch]">
             After that I couldn’t type and could barely use the trackpad. Wispr Flow let me write by
-            voice, but I still couldn’t open apps, switch tabs or click anything. So I built No Hands
-            Pilot.
+            voice, but I still couldn’t open apps, switch tabs or click anything. So I built No
+            Hands Pilot.
           </p>
           <p className="max-w-[46ch]">
             It’s for anyone who uses Wispr Flow and wants to go fully hands-free, especially people
@@ -65,7 +66,11 @@ function Video() {
           className="absolute inset-0 size-full"
         />
       ) : (
-        <button type="button" onClick={() => setPlaying(true)} className="group absolute inset-0 size-full">
+        <button
+          type="button"
+          onClick={() => setPlaying(true)}
+          className="group absolute inset-0 size-full"
+        >
           <img
             src="/winning-video.webp"
             alt="Me, submitting this project to the challenge by voice"

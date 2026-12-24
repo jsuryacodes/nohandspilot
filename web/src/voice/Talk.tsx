@@ -5,7 +5,7 @@ import { msLabel } from '../brain/site';
 import { Glyph, Icon } from '../desktop/draw';
 import type { Mac, Told } from '../desktop/useMac';
 import { brush, stroke, thin } from './line';
-import { Sentence } from './Sentence';
+import { curly, Sentence } from './Sentence';
 import { useMic } from './useMic';
 
 /** Suggestions, in order: each one sets up the next. "pause the video" comes after "click 3", because "play … on
@@ -34,7 +34,11 @@ export const toneOf = (told?: Told): Tone =>
     : told?.phase === 'missed' || told?.phase === 'failed'
       ? 'gold'
       : 'tongue';
-export const GROUND: Record<Tone, string> = { tongue: 'bg-tongue', mint: 'bg-mint', gold: 'bg-gold' };
+export const GROUND: Record<Tone, string> = {
+  tongue: 'bg-tongue',
+  mint: 'bg-mint',
+  gold: 'bg-gold',
+};
 
 function Status({ told, listening }: { told?: Told; listening: boolean }) {
   if (listening) return 'Listening. Pause when you’re done.';
@@ -48,11 +52,13 @@ function Status({ told, listening }: { told?: Told; listening: boolean }) {
     case 'doing':
       return `Matched in ${msLabel(told.ms)}. Doing it`;
     case 'done':
-      return told.results.length ? `Done. Matched in ${msLabel(told.ms)}, in this page` : told.outcome;
+      return told.results.length
+        ? `Done. Matched in ${msLabel(told.ms)}, in this page`
+        : curly(told.outcome);
     case 'missed':
       return <Missed told={told} />;
     case 'failed':
-      return told.outcome;
+      return curly(told.outcome);
     default:
       return 'Type it, press the microphone, or hold your Wispr Flow key';
   }
@@ -135,7 +141,7 @@ export function Talk({
           >
             <Status told={told} listening={mic.on} />
             {told?.phase === 'done' && told.results.length > 0 && (
-              <span className="sr-only">: {told.outcome}</span>
+              <span className="sr-only">: {curly(told.outcome)}</span>
             )}
           </p>
           <form
@@ -149,7 +155,9 @@ export function Talk({
               type="button"
               onClick={mic.toggle}
               aria-pressed={mic.on}
-              aria-label={mic.on ? 'Stop listening' : 'Speak, with your browser’s speech recognition'}
+              aria-label={
+                mic.on ? 'Stop listening' : 'Speak, with your browser’s speech recognition'
+              }
               title={mic.on ? 'Stop listening' : 'Speak'}
               className={`tongue-button grid w-14 shrink-0 place-items-center border-[2.5px] border-throat ${mic.on ? 'bg-throat text-tongue' : 'hover:bg-hush'}`}
             >
@@ -159,11 +167,12 @@ export function Talk({
               <span className="sr-only">Command for Pilot</span>
               <input
                 ref={input}
+                name="command"
                 value={draft}
                 onChange={(e) => change(e.target.value)}
                 onFocus={takeOver}
                 onKeyDown={(e) => e.key === 'Escape' && setDraft('')}
-                placeholder="open Chrome, new tab"
+                placeholder="open Chrome, new tab…"
                 spellCheck={false}
                 autoComplete="off"
                 autoCapitalize="off"

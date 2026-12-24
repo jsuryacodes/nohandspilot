@@ -52,7 +52,9 @@ export function PilotBody({ d, press }: Ctx) {
       </Hit>
       {d.pilot.source && (
         <div className="mt-3 rounded-field border-2 border-ink p-4">
-          <p>Needs macOS 13 or later and the Xcode Command Line Tools. Full Xcode isn’t required.</p>
+          <p>
+            Needs macOS 13 or later and the Xcode Command Line Tools. Full Xcode isn’t required.
+          </p>
           <pre className="mt-3 overflow-x-auto font-code text-[12px] leading-relaxed">{`git clone https://github.com/jsuryacodes/nohandspilot
 cd nohandspilot
 app/build.sh                    # builds, signs, installs to ~/Applications, opens it

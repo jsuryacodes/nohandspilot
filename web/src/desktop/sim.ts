@@ -124,9 +124,7 @@ function length(d: Desk, w: Win): number {
 /** What one action did: changed the desktop (with an optional note, a real page to open, or the thing it clicked),
  *  can only be done on a Mac, or failed the way Pilot reports it. */
 type Outcome =
-  | { desk: Desk; note?: string; link?: string; hit?: string }
-  | { mac: true }
-  | { error: string };
+  { desk: Desk; note?: string; link?: string; hit?: string } | { mac: true } | { error: string };
 const ok = (desk: Desk, note?: string, link?: string): Outcome => ({ desk, note, link });
 const MAC: Outcome = { mac: true };
 const fail = (error: string): Outcome => ({ error });

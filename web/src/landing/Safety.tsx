@@ -48,8 +48,8 @@ export function Safety() {
         <div className="mt-12">
           <Sentence said={missed} />
           <p className="mt-4 text-body font-semibold">
-            Chrome stays shut. It tells you which part it didn’t catch, and you can teach it there and
-            then: “Pilot, teach that: scroll down”.
+            Chrome stays shut. It tells you which part it didn’t catch, and you can teach it there
+            and then: “Pilot, teach that: scroll down”.
           </p>
         </div>
         <ul className="mt-14 grid gap-x-12 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">

@@ -14,7 +14,13 @@ export function Journey({ runMs }: { runMs?: number }) {
     const { plan, ms } = timed(text, 'Finder');
     const parts = brain.readback(text, plan);
     const line = lineFor(text)!;
-    return { parts, steps: plan.kind === 'run' ? plan.steps : [], line, spans: align(line, parts), ms };
+    return {
+      parts,
+      steps: plan.kind === 'run' ? plan.steps : [],
+      line,
+      spans: align(line, parts),
+      ms,
+    };
   }, [text]);
 
   /** The words as Wispr Flow writes them, commas and all, for one part. */
@@ -116,10 +122,14 @@ export function Journey({ runMs }: { runMs?: number }) {
           <span className="quiet">From your mouth</span> to your Mac
         </h2>
         <p className="mt-6 max-w-[62ch] text-lead">
-          Wispr Flow is the ears. Pilot takes the text it writes and turns it into keys and clicks, by
-          rules you can read. Take a sentence apart:
+          Wispr Flow is the ears. Pilot takes the text it writes and turns it into keys and clicks,
+          by rules you can read. Take a sentence apart:
         </p>
-        <div role="group" aria-label="Sentences to take apart" className="mt-7 flex flex-wrap gap-2.5">
+        <div
+          role="group"
+          aria-label="Sentences to take apart"
+          className="mt-7 flex flex-wrap gap-2.5"
+        >
           {JOURNEYS.map((j) => (
             <button
               key={j}

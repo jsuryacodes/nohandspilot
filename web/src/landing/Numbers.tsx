@@ -22,8 +22,9 @@ export function Numbers({ stats: s }: { stats?: Stats }) {
         {s && (
           <>
             <p className="mt-6 max-w-[66ch] text-lead">
-              That’s everything I said to Pilot during the challenge, 28 to 31 October 2026, on my own
-              Mac. {count(s.ok)} ran. The other {count(s.failed)} it didn’t catch, or couldn’t do.
+              That’s everything I said to Pilot during the challenge, 28 to 31 October 2026, on my
+              own Mac. {count(s.ok)} ran. The other {count(s.failed)} it didn’t catch, or couldn’t
+              do.
               {s.sample && ' (Sample data.)'}
             </p>
             <div className="mt-14 grid gap-x-16 gap-y-16 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
@@ -49,9 +50,9 @@ function Speed({ s }: { s: Stats }) {
     <figure>
       <h3 className="loud text-loud-2">Deciding takes a millisecond</h3>
       <p className="mt-3 max-w-[56ch] text-body">
-        From having the text to knowing what to do: {s.ranMs.median.toFixed(1)} ms in the middle, for
-        the commands that ran, and 95 in 100 within {s.ranMs.p95} ms. A miss is slower, because Pilot
-        also looks through the menus of the app in front before it gives up.
+        From having the text to knowing what to do: {s.ranMs.median.toFixed(1)} ms in the middle,
+        for the commands that ran, and 95 in 100 within {s.ranMs.p95} ms. A miss is slower, because
+        Pilot also looks through the menus of the app in front before it gives up.
       </p>
       <div
         role="img"
@@ -93,11 +94,16 @@ function Speed({ s }: { s: Stats }) {
           <span aria-hidden className="size-3.5 rounded-[3px] border-[2.5px] border-ink" /> didn’t
         </span>
         <span className="text-text-2">
-          {b ? `${label(b)}: ${b.ran} ran, ${b.missed} didn’t` : 'milliseconds, on a scale that stretches the small ones'}
+          {b
+            ? `${label(b)}: ${b.ran} ran, ${b.missed} didn’t`
+            : 'milliseconds, on a scale that stretches the small ones'}
         </span>
       </figcaption>
       <p className="mt-4 text-small">
-        <a href={`${GITHUB_URL}/blob/main/docs/benchmark.md`} className="underline underline-offset-4">
+        <a
+          href={`${GITHUB_URL}/blob/main/docs/benchmark.md`}
+          className="underline underline-offset-4"
+        >
           How it’s measured
         </a>
       </p>
@@ -122,7 +128,11 @@ function Loudest({ s }: { s: Stats }) {
             fontVariationSettings: `'FLAR' ${Math.round(v * 100)}, 'VOLM' ${Math.round(v * 100)}`,
           };
           return (
-            <li key={t.id} className="whitespace-nowrap leading-none tracking-[-0.015em]" style={style}>
+            <li
+              key={t.id}
+              className="whitespace-nowrap leading-none tracking-[-0.015em]"
+              style={style}
+            >
               {phrase(t.id)}
               <sup className="ml-1 align-super text-[0.875rem] font-semibold tracking-normal [font-variation-settings:'FLAR'_0,'VOLM'_0]">
                 {t.count}

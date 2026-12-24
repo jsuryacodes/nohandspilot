@@ -7,7 +7,9 @@ interface Recognition {
   continuous: boolean;
   interimResults: boolean;
   onresult:
-    | ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void)
+    | ((e: {
+        results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>;
+      }) => void)
     | null;
   onerror: ((e: { error: string }) => void) | null;
   onend: (() => void) | null;

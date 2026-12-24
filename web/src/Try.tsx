@@ -14,7 +14,7 @@ const SHOW = ['can you open Chrome, new tab, and search for Docker networking'];
 
 /** /try: the page is the Mac's screen. The tongue hangs from its menu bar, and the windows are under it. */
 export function Try() {
-  const mac = useMac({ show: asked ? [] : SHOW, pace: 2.1 });
+  const mac = useMac({ show: asked ? [] : SHOW, pace: 2.7 });
   const { watch, run } = mac;
   useEffect(() => {
     watch(true);

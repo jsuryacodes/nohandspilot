@@ -199,7 +199,9 @@ function Marks({
   width: number;
 }) {
   const still = useReducedMotion();
-  const [spots, setSpots] = useState<{ id: string; n: number; x: number; y: number; w: number; h: number }[]>([]);
+  const [spots, setSpots] = useState<
+    { id: string; n: number; x: number; y: number; w: number; h: number }[]
+  >([]);
   const { numbers } = desk;
   const active = desk.chrome.active;
   useEffect(() => {
@@ -214,9 +216,19 @@ function Marks({
           const r = el?.getBoundingClientRect();
           // only what's on screen is marked: inside its window, not scrolled out of view
           const win = el?.closest('section')?.getBoundingClientRect();
-          const seen = r && win && r.width && r.top >= win.top && r.top < win.bottom && r.left < win.right;
+          const seen =
+            r && win && r.width && r.top >= win.top && r.top < win.bottom && r.left < win.right;
           return seen
-            ? [{ id, n: i + 1, x: r.left - stage.left, y: r.top - stage.top, w: r.width, h: Math.min(r.height, win.bottom - r.top) }]
+            ? [
+                {
+                  id,
+                  n: i + 1,
+                  x: r.left - stage.left,
+                  y: r.top - stage.top,
+                  w: r.width,
+                  h: Math.min(r.height, win.bottom - r.top),
+                },
+              ]
             : [];
         }),
       );

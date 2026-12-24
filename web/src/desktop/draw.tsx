@@ -77,7 +77,13 @@ export const Glyph = {
   mic: 'M8 1.75a2.5 2.5 0 0 1 2.5 2.5v3.5a2.5 2.5 0 0 1-5 0v-3.5A2.5 2.5 0 0 1 8 1.75ZM3 7.5a5 5 0 0 0 10 0M8 12.5v2',
 };
 export const Icon = ({ d, className = 'size-4' }: { d: string; className?: string }) => (
-  <svg viewBox="0 0 16 16" aria-hidden className={`shrink-0 ${className}`} {...line} strokeWidth="1.8">
+  <svg
+    viewBox="0 0 16 16"
+    aria-hidden
+    className={`shrink-0 ${className}`}
+    {...line}
+    strokeWidth="1.8"
+  >
     <path d={d} />
   </svg>
 );

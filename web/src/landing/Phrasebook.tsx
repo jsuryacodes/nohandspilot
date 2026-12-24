@@ -4,7 +4,10 @@ import { Blank } from '../desktop/apps/Pilot';
 
 const APPS = ['Anywhere', ...new Set(config.commands.flatMap((c) => (c.app ? [c.app] : [])))];
 const phrases = config.commands.reduce((n, c) => n + c.phrases.length, 0);
-const SHORT: Record<string, string> = { 'Google Chrome': 'Chrome', 'Visual Studio Code': 'VS Code' };
+const SHORT: Record<string, string> = {
+  'Google Chrome': 'Chrome',
+  'Visual Studio Code': 'VS Code',
+};
 
 /** What you can say, straight from commands.json: one way to say each thing, the others on hover or focus. */
 export function Phrasebook() {
@@ -22,8 +25,8 @@ export function Phrasebook() {
           What <span className="quiet">can</span> I say?
         </h2>
         <p className="mt-6 max-w-[60ch] text-lead">
-          {config.commands.length} commands, {phrases} ways to say them, and any menu item of the app
-          in front by its name. Join them with commas. Press one to try it.
+          {config.commands.length} commands, {phrases} ways to say them, and any menu item of the
+          app in front by its name. Join them with commas. Press one to try it.
         </p>
         <div role="tablist" aria-label="Where" className="mt-9 flex flex-wrap gap-x-6 gap-y-2">
           {APPS.map((a) => (

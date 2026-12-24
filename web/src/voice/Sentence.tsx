@@ -26,7 +26,8 @@ export interface Said {
   voice?: { line: Line; at: number }; // how far into a measured line we are, in seconds
 }
 
-type PartState = 'spoken' | 'idle' | 'draft' | 'next' | 'doing' | 'done' | 'mac' | 'missed' | 'failed';
+type PartState =
+  'spoken' | 'idle' | 'draft' | 'next' | 'doing' | 'done' | 'mac' | 'missed' | 'failed';
 
 function stateOf(said: Said, p: Part): PartState {
   const { phase, results } = said;
@@ -54,11 +55,19 @@ export function Sentence({ said, lead, tight }: { said: Said; lead?: string; tig
   // words rise one after another, so each knows how many come before its part
   const before = parts.map((_, i) => parts.slice(0, i).reduce((n, p) => n + p.words.length, 1));
   return (
-    <div className="say" data-tight={tight || undefined}>
+    <div className="say" data-tight={tight || undefined} translate="no">
       <p className="say-words" data-size={sizeOf(parts)}>
         {lead && (
           <span className="loud self-start py-[0.09em] pl-[0.22em]">
-            <VoiceWord text={lead} loud line={voice?.line} talking={talking} at={voice?.at} span={voice && first(voice.line)} order={0} />
+            <VoiceWord
+              text={lead}
+              loud
+              line={voice?.line}
+              talking={talking}
+              at={voice?.at}
+              span={voice && first(voice.line)}
+              order={0}
+            />
           </span>
         )}
         {parts.map((p, i) => {
@@ -81,7 +90,11 @@ export function Sentence({ said, lead, tight }: { said: Said; lead?: string; tig
                   </span>
                 ))}
               </span>
-              <Hands state={state} steps={steps.slice(...p.steps)} results={results.slice(...p.steps)} />
+              <Hands
+                state={state}
+                steps={steps.slice(...p.steps)}
+                results={results.slice(...p.steps)}
+              />
             </span>
           );
         })}
@@ -89,6 +102,9 @@ export function Sentence({ said, lead, tight }: { said: Said; lead?: string; tig
     </div>
   );
 }
+
+/** Pilot's own messages have straight quotes; on screen they're set properly. */
+export const curly = (s: string) => s.replace(/"([^"]*)"/g, '“$1”');
 
 const first = (line: Line) => ({ from: line.words[0].from, to: line.words[0].to });
 
@@ -162,7 +178,7 @@ function Hands({ state, steps, results }: { state: PartState; steps: Step[]; res
     <span className="hands">
       {state === 'done' && <Tick />}
       {state === 'done' && note.length ? (
-        <span>{note.join(', ')}</span>
+        <span>{curly(note.join(', '))}</span>
       ) : (
         <>
           {state === 'mac' && <span>On your Mac:</span>}

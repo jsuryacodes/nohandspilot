@@ -63,6 +63,11 @@ export function thin(level: number[], count: number): number[] {
   if (level.length <= count) return level;
   const size = level.length / count;
   return Array.from({ length: count }, (_, i) =>
-    Math.max(...level.slice(Math.floor(i * size), Math.max(Math.floor(i * size) + 1, Math.floor((i + 1) * size)))),
+    Math.max(
+      ...level.slice(
+        Math.floor(i * size),
+        Math.max(Math.floor(i * size) + 1, Math.floor((i + 1) * size)),
+      ),
+    ),
   );
 }

@@ -39,13 +39,11 @@ describe('the phrase a part matched, blanks filled in', () => {
   const shown = (text: string) => {
     const p = plan(text);
     if (p.kind !== 'run') throw new Error(p.kind);
-    return brain
-      .readback(text, p)
-      .map((part) =>
-        pattern(p.steps.slice(...part.steps), part.words.map((w) => w.text).join(' '))
-          .map((x) => (x.slot ? `[${x.text}]` : x.text))
-          .join(''),
-      );
+    return brain.readback(text, p).map((part) =>
+      pattern(p.steps.slice(...part.steps), part.words.map((w) => w.text).join(' '))
+        .map((x) => (x.slot ? `[${x.text}]` : x.text))
+        .join(''),
+    );
   };
   test.each([
     [JOURNEYS[0], ['open [Google Chrome]', 'new tab', 'search for [Docker networking]']],

@@ -11,6 +11,12 @@ export function Landing() {
   const stats = useStats();
   return (
     <>
+      <a
+        href="#how"
+        className="tongue-button sr-only z-50 bg-throat px-5 py-3 font-bold text-tongue focus:not-sr-only focus:absolute focus:left-4 focus:top-4"
+      >
+        Skip the demo
+      </a>
       <main>
         <Hero />
         <Journey runMs={stats?.totalMs.median} />

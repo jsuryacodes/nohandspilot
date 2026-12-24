@@ -148,6 +148,10 @@
   button {
     cursor: pointer;
   }
+  a,
+  button {
+    touch-action: manipulation;
+  }
   ::selection {
     background: var(--color-throat);
     color: var(--color-tongue);
@@ -172,7 +176,9 @@
     display: flex;
     flex-wrap: wrap;
     gap: calc(var(--say) * 0.1);
-    margin-inline: calc(var(--say) * -0.22); /* the words line up with the page; their ground overhangs */
+    margin-inline: calc(
+      var(--say) * -0.22
+    ); /* the words line up with the page; their ground overhangs */
     font-size: var(--say);
     line-height: 0.98;
     letter-spacing: -0.028em;

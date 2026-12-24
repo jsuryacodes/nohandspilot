@@ -31,7 +31,10 @@ export function Hero() {
       >
         <div ref={inner} className="@container mx-auto max-w-[1432px] px-5 pb-8 md:px-14">
           <header className="flex h-[76px] items-center gap-x-7 text-[1.0625rem] font-medium">
-            <a href="/" className="loud mr-auto flex items-center gap-3 whitespace-nowrap text-[1.375rem]">
+            <a
+              href="/"
+              className="loud mr-auto flex items-center gap-3 whitespace-nowrap text-[1.375rem]"
+            >
               <Mark className="h-7" />
               No Hands Pilot
             </a>
@@ -55,8 +58,8 @@ export function Hero() {
               Use your Mac without touching it.
             </h1>
             <p className="max-w-[54ch] text-lead">
-              You talk to Wispr Flow, and Pilot does what you said. The matching runs on your Mac: no
-              AI, no API keys.
+              You talk to Wispr Flow, and Pilot does what you said. The matching runs on your Mac:
+              no AI, no API keys.
             </p>
           </div>
           <Talk

@@ -106,7 +106,15 @@ export function ChromeBody(ctx: Ctx) {
   );
 }
 
-function SiteBar({ name, press, children }: { name: string; press: Ctx['press']; children?: ReactNode }) {
+function SiteBar({
+  name,
+  press,
+  children,
+}: {
+  name: string;
+  press: Ctx['press'];
+  children?: ReactNode;
+}) {
   return (
     <div className="sticky top-0 z-10 flex h-[54px] items-center gap-4 border-b-2 border-ink bg-paper px-4 @lg:px-5">
       <Hit w={W} k={name} press={press} className="loud text-[19px]">

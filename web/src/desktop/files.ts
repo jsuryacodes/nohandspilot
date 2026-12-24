@@ -41,7 +41,12 @@ export const HELP: HelpGroup[] = [
   },
   {
     title: 'Websites',
-    rows: [{ phrases: Object.keys(config.sites ?? {}).sort(), note: 'open one, or search it for something' }],
+    rows: [
+      {
+        phrases: Object.keys(config.sites ?? {}).sort(),
+        note: 'open one, or search it for something',
+      },
+    ],
   },
 ];
 export const HELP_ROWS = HELP.reduce((n, g) => n + g.rows.length + 1, 0);

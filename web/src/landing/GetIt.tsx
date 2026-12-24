@@ -5,7 +5,11 @@ import { SETUP } from '../setup';
 /** Mint: done. */
 export function GetIt() {
   return (
-    <section id="get" aria-labelledby="get-title" className="on-state tongue-big relative z-10 bg-mint">
+    <section
+      id="get"
+      aria-labelledby="get-title"
+      className="on-state tongue-big relative z-10 bg-mint"
+    >
       <div className="mx-auto max-w-[1432px] px-5 py-20 md:px-14 md:py-28">
         <div className="grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
           <div>
