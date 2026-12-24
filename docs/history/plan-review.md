@@ -1,5 +1,7 @@
 # Plan review
 
+*Kept as it was written, before most of the code existed. Some of it turned out differently: see the README.*
+
 Reviewed 25–28 Oct 2026 against `docs/handoff.md` and the build brief. Ranked by impact.
 
 ## 1. Trigger A (catching "Pilot, …") is plausible, with one real unknown

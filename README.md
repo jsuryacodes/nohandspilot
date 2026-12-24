@@ -156,6 +156,6 @@ npm test && npm run lint && npm run e2e # unit tests, lint, and browser tests wi
 | `app/Sources/Pilot` | The Mac app: taps, wake word, hands, and every screen |
 | `commands/` | The commands, and the cases both Brains are tested on |
 | `web/` | The website, and the Mac you can talk to at `/try` |
-| `docs/` | [Design system](docs/design/system.md), [benchmark](docs/benchmark.md), [setup and test plan](docs/setup.md), [build log](docs/progress.md) |
+| `docs/` | [Design system](docs/design/system.md), [benchmark](docs/benchmark.md), [setup](docs/setup.md), [testing](docs/testing.md), [build log](docs/progress.md) |
 
 MIT licensed. The typeface is [Commissioner](https://github.com/kosbarts/Commissioner), under the SIL Open Font License.

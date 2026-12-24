@@ -1,5 +1,7 @@
 # 2-minute demo script
 
+*Written for the [video that won](https://youtu.be/gMNiggA7Vck), about the version tagged `v1-hackathon-winner`.*
+
 Every command below is covered by `swift run BrainCheck`. Rehearse once and check each one works on
 your Mac before recording.
 
