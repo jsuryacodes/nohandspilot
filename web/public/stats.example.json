@@ -25,5 +25,19 @@
     { "id": "web_search", "count": 50 }
   ],
   "matchMs": { "median": 1.0, "p95": 10.0 },
+  "ranMs": { "median": 1.0, "p90": 4.0, "p95": 8.0 },
+  "missedMs": { "median": 20.0, "p90": 100.0, "p95": 150.0 },
+  "histogram": [
+    { "from": 0, "to": 0.5, "ran": 100, "missed": 0 },
+    { "from": 0.5, "to": 1, "ran": 480, "missed": 2 },
+    { "from": 1, "to": 2, "ran": 400, "missed": 3 },
+    { "from": 2, "to": 5, "ran": 130, "missed": 4 },
+    { "from": 5, "to": 10, "ran": 50, "missed": 5 },
+    { "from": 10, "to": 20, "ran": 25, "missed": 6 },
+    { "from": 20, "to": 50, "ran": 10, "missed": 6 },
+    { "from": 50, "to": 100, "ran": 4, "missed": 4 },
+    { "from": 100, "to": 200, "ran": 1, "missed": 3 },
+    { "from": 200, "to": 500, "ran": 0, "missed": 1 }
+  ],
   "totalMs": { "median": 100, "p95": 1000 }
 }
