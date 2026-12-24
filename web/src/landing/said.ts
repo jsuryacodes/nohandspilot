@@ -1,30 +1,24 @@
-// Every command the landing page shows, in one place, so a test can check that the real Brain runs each one.
+// Every command the landing page shows, in one place, so a test can check that the real Brain does each one.
 
-/** Things I used to do by hand, and what I say instead. */
-export const BEFORE_AFTER = [
-  { task: 'Open an app', hand: '⌘Space, type “Chrome”, ↩', said: 'Pilot, open Chrome' },
-  {
-    task: 'Search the web',
-    hand: '⌘T, type the query, ↩',
-    said: 'Pilot, search for Docker networking',
-  },
-  { task: 'Switch tabs', hand: '⌃⇥, and again, and again', said: 'Pilot, go to tab three' },
-  { task: 'Click a button', hand: 'Find the pointer, aim, click', said: 'Pilot, click Sign in' },
-  { task: 'Scroll a page', hand: 'Two fingers on the trackpad', said: 'Pilot, scroll down' },
-  { task: 'Pause a video', hand: 'Find the player, click it', said: 'Pilot, pause the video' },
-];
-
-export const CHAIN = 'Pilot, open Chrome, new tab, search for Docker networking';
-export const TEACH = 'Pilot, when I say focus time, do open Notion, mute';
-export const TAUGHT = 'Pilot, focus time';
-export const TEACH_THAT = 'Pilot, teach that: new tab';
-
-/** What the hero's Mac plays, round and round, until you take over. */
-export const HERO_SHOW = [
-  'open Chrome, new tab, search for Docker networking',
+/** What the hero plays once, until you take over. */
+export const SHOW = [
+  'can you open Chrome, new tab, and search for Docker networking',
   'play lofi beats on YouTube',
   'show numbers',
   'click 3',
   'pause the video',
-  'study mode',
 ];
+
+/** The sentences you can take apart in "From your mouth to your Mac". Each has a measured voice line. */
+export const JOURNEYS = [
+  'can you open Chrome, new tab, and search for Docker networking',
+  'could you please open the terminal in VS Code',
+  'study mode',
+  'click on the send button',
+];
+
+/** One it doesn't know, for the safety section. */
+export const UNKNOWN = 'open Chrome, blorp the thing, new tab';
+
+export const TEACH = 'when I say focus time, do open Notion, mute';
+export const TAUGHT = 'focus time';

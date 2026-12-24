@@ -1,20 +1,20 @@
-import '@fontsource-variable/fraunces/opsz.css';
-import '@fontsource-variable/instrument-sans';
-import '@fontsource-variable/jetbrains-mono';
 import './index.css';
-import { MotionConfig } from 'framer-motion';
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Landing } from './landing/Landing';
-import { Try } from './Try';
 
-// Two routes, no router: vercel.json serves index.html at /try too.
-const Page = location.pathname.replace(/\/$/, '') === '/try' ? Try : Landing;
+// Three pages, no router: vercel.json serves index.html at /try and for anything that isn't a file.
+const path = location.pathname.replace(/\/+$/, '');
+const Page =
+  path === ''
+    ? lazy(() => import('./landing/Landing').then((m) => ({ default: m.Landing })))
+    : path === '/try'
+      ? lazy(() => import('./Try').then((m) => ({ default: m.Try })))
+      : lazy(() => import('./NotFound').then((m) => ({ default: m.NotFound })));
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <MotionConfig reducedMotion="user">
+    <Suspense>
       <Page />
-    </MotionConfig>
+    </Suspense>
   </StrictMode>,
 );

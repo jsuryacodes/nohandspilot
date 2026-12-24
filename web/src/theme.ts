@@ -23,7 +23,7 @@ function apply() {
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', light ? '#f4f0e8' : '#08090b');
+    ?.setAttribute('content', light ? '#ff8fa6' : '#2b0511');
 }
 
 prefersLight.addEventListener('change', apply); // only changes anything while the choice is "system"

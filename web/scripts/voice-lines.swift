@@ -9,6 +9,9 @@ let sentences = [
     "Pilot, show numbers.",
     "Pilot, click 3.",
     "Pilot, pause the video.",
+    "Pilot, could you please open the terminal in VS Code.",
+    "Pilot, study mode.",
+    "Pilot, click on the send button.",
 ]
 let step = 0.02   // seconds per sample
 
@@ -42,7 +45,13 @@ func measure(_ text: String, _ synth: AVSpeechSynthesizer, _ done: @escaping (Li
             }
             let top = db.max() ?? 0
             let level = db.map { (max(0, 1 + ($0 - top) / 38) * 100).rounded() / 100 }   // 38 dB below the loudest is silence
-            let at = marks.map { Double($0.at) / rate }
+            // the delegate speaks up a little late: after a silence, a word starts where its sound does
+            let at = marks.indices.map { n -> Double in
+                let i = min(marks[n].at / size, level.count - 1)
+                let before = n == 0 ? 0 : marks[n - 1].at / size + 3   // never back into the word before
+                let quiet = (min(i, max(before, i - 8))...i).last { level[$0] < 0.02 }
+                return Double(quiet ?? i) * step
+            }
             let end = Double(samples.count) / rate
             let words = marks.enumerated().map { i, m in
                 Word(text: (text as NSString).substring(with: m.range), from: (at[i] * 100).rounded() / 100,
