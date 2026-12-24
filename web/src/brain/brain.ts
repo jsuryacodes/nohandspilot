@@ -90,13 +90,15 @@ export type Plan =
   | { kind: 'teach'; phrase?: string; commands: string[] } // rule 1b; no phrase = "teach that" (the last miss)
   | { kind: 'forget'; phrase: string };
 
-/** Runtime slot values, e.g. { profile: [["Jaya Surya", "Profile 2"], ...] }. Earlier entries win ties. */
+/** Runtime slot values, e.g. { profile: [["Alex Kim", "Profile 2"], ...] }. Earlier entries win ties. */
 export type SlotValues = Record<string, [key: string, value: string][]>;
 
+/** A word: as matched, and as spoken. `slot`: the name in "{name}", undefined for a real word. */
 interface Tok {
   norm: string;
   raw: string;
   filler: boolean;
+  slot?: string;
 }
 interface Ctx {
   app?: string;
@@ -105,32 +107,67 @@ interface Ctx {
 type Chain = { steps: Step[] } | { miss: { segment: string; app?: string } };
 
 const BUILTIN_SLOTS = new Set(['app', 'site', 'n', 'url']);
-const isSlot = (t: Tok) => t.norm.startsWith('{');
-const compact = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const graphemes = new Intl.Segmenter();
+/** The letters and numbers of `s`, accents and vowel signs included, as Swift's Character sees them ("é", "नि"), plus `also`. */
+const letters = (s: string, also = '') =>
+  // eslint-disable-next-line no-control-regex
+  /^[\x00-\x7f]*$/.test(s)
+    ? [...s].filter((c) => /[a-z0-9]/i.test(c) || c === also).join('')
+    : Array.from(graphemes.segment(s), (g) => g.segment)
+        .filter((g) => /^[\p{Alphabetic}\p{N}]/u.test(g) || g === also)
+        .join('');
+const compact = (s: string) => letters(s.toLowerCase());
 const words = (s: string) =>
   s
     .split(/\s+/)
-    .map((w) => w.toLowerCase().replace(/[^\p{L}\p{N}`]/gu, ''))
+    .map((w) => letters(w.toLowerCase(), '`'))
     .filter(Boolean);
+/** `items` by their key; where two come out the same, the first one keeps it. */
+const index = <T>(items: [string, T][], key: (name: string) => string) => {
+  const out = new Map<string, T>();
+  for (const [name, value] of items) {
+    const k = key(name);
+    if (k && !out.has(k)) out.set(k, value); // a name with no letters can't be said
+  }
+  return out;
+};
+const byName = <T>(o: Record<string, T> = {}) =>
+  Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1));
 /** Swift's Int(s): optional sign and ASCII digits only. */
 const int = (s: string) => (/^[+-]?\d+$/.test(s) ? parseInt(s, 10) : undefined);
+
+/** One way to say a command, ready to match. */
+interface Phrase {
+  cmd: Command;
+  pattern: Tok[];
+  words: string[]; // its command words: the more there are, the more specific it is (rule 5)
+}
 
 export class Brain {
   readonly config: Config;
   /** Title paths of a running app's enabled menu items, e.g. [["File", "Export as PDF…"]] (rule 8). */
   menuItems?: (app: string) => string[][];
   private readonly installedApps: string[];
-  /** Other names apps go by, e.g. { "OBS Studio": "OBS" } (display name → .app file name). */
-  private readonly appAliases: Record<string, string>;
   private readonly slotValues: SlotValues;
-  private readonly compiled: { cmd: Command; pattern: Tok[]; literals: number }[] = [];
-  private readonly synonyms: [string[], string[]][];
-  private readonly fillers: string[][];
-  private readonly triggerRegex: RegExp;
-  private readonly appCache = new Map<string, string | undefined>();
-  private typos = true;
-  private menus = true;
+  private allowTypos = true; // plan()'s options, for the length of one call
+  private readMenus = true;
+  private readonly typoCache = new Map<string, string | undefined>();
 
+  // Everything a plan looks up is worked out once, in the constructor, so a plan only reads it.
+  private readonly phrases: Phrase[]; // most command words first (rule 5)
+  private readonly scoped = new Map<string, Phrase[]>(); // the same, for one app's own commands
+  private readonly global: Phrase[]; // and for the ones that work anywhere
+  private readonly macros: Map<string, string[]>; // by normalised name
+  private readonly synonyms = new Map<string, { from: string[]; to: string[] }[]>(); // by first word, longest first
+  private readonly fillers = new Map<string, string[][]>(); // by first word, longest first
+  private readonly apps: Map<string, string>; // compact name → app
+  private readonly appNames: [name: string, app: string][]; // compact, for typos
+  private readonly appAliasNames: [name: string, app: string][];
+  private readonly sites: Map<string, string>; // compact name → its key in config.sites
+  private readonly named: Map<string, [name: string, value: string][]>; // slotValues with compact names
+  private readonly trigger: RegExp;
+
+  /** `appAliases`: other names apps go by, e.g. { "OBS Studio": "OBS" } (display name → .app file name). */
   constructor(
     config: Config,
     installedApps: string[] = [],
@@ -139,32 +176,59 @@ export class Brain {
   ) {
     this.config = config;
     this.installedApps = installedApps;
-    this.appAliases = appAliases;
     this.slotValues = slotValues;
-    this.synonyms = Object.entries(config.synonyms)
-      .map(([from, to]): [string[], string[]] => [words(from), words(to)])
-      .sort((a, b) => b[0].length - a[0].length);
-    this.fillers = config.fillerWords
+    const add = <T>(map: Map<string, T[]>, key: string, value: T) =>
+      map.set(key, [...(map.get(key) ?? []), value]);
+    Object.entries(config.synonyms)
+      .map(([from, to]) => ({ from: words(from), to: words(to) }))
+      .filter((s) => s.from.length)
+      .sort((a, b) => b.from.length - a.from.length)
+      .forEach((s) => add(this.synonyms, s.from[0], s));
+    config.fillerWords
       .map(words)
       .filter((f) => f.length)
-      .sort((a, b) => b.length - a.length);
+      .sort((a, b) => b.length - a.length)
+      .forEach((f) => add(this.fillers, f[0], f));
     const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const triggers = [...config.triggerWords]
       .sort((a, b) => b.length - a.length)
       .map((t) => t.split(' ').filter(Boolean).map(escape).join('[\\s,.!:]+'));
-    this.triggerRegex = new RegExp(`^[\\s"'“]*(?:${triggers.join('|')})\\b[\\s,.!:;-]*`, 'i');
-    for (const cmd of config.commands) {
-      for (const phrase of cmd.phrases) {
-        const pattern = this.canon(this.tokenize(phrase)).filter((t) => !t.filler);
-        this.compiled.push({ cmd, pattern, literals: pattern.filter((t) => !isSlot(t)).length });
-      }
-    }
-    this.compiled.sort((a, b) => b.literals - a.literals); // stable: JSON order breaks ties
+    this.trigger = new RegExp(`^[\\s"'“]*(?:${triggers.join('|')})\\b[\\s,.!:;-]*`, 'i');
+
+    this.phrases = config.commands
+      .flatMap((cmd) =>
+        cmd.phrases.map((phrase): Phrase => {
+          const pattern = this.canon(this.tokenize(phrase)).filter((t) => !t.filler);
+          const own = pattern.filter((t) => t.slot === undefined);
+          return { cmd, pattern, words: own.map((t) => t.norm) };
+        }),
+      )
+      .sort((a, b) => b.words.length - a.words.length); // stable: JSON order breaks ties
+    this.global = this.phrases.filter((p) => p.cmd.app === undefined);
+    for (const p of this.phrases) if (p.cmd.app !== undefined) add(this.scoped, p.cmd.app, p);
+
+    const aliases = byName(config.apps);
+    const same = (name: string): [string, string] => [name, name];
+    const shown = [...installedApps.map(same), ...byName(appAliases)];
+    this.apps = index([...aliases, ...shown, ...aliases.map(([, app]) => same(app))], compact);
+    this.appNames = shown.map(([name, app]) => [compact(name), app]);
+    this.appAliasNames = aliases.map(([name, app]) => [compact(name), app]);
+    this.sites = index(
+      byName(config.sites).map(([name]) => same(name)),
+      compact,
+    );
+    this.macros = index(byName(config.macros), (name) => this.key(this.canon(this.tokenize(name))));
+    this.named = new Map(
+      Object.entries(slotValues).map(([slot, values]) => [
+        slot,
+        values.map(([name, value]) => [compact(name), value]),
+      ]),
+    );
   }
 
   /** Text after the trigger word, or undefined if the text isn't addressed to Pilot. */
   stripTrigger(text: string): string | undefined {
-    const m = this.triggerRegex.exec(text);
+    const m = this.trigger.exec(text);
     return m ? text.slice(m[0].length) : undefined;
   }
 
@@ -177,8 +241,8 @@ export class Brain {
     frontmostApp?: string,
     { requireTrigger = true, typos = true, menus = true } = {},
   ): Plan {
-    this.typos = typos;
-    this.menus = menus;
+    this.allowTypos = typos;
+    this.readMenus = menus;
     try {
       let body = text;
       const rest = this.stripTrigger(text);
@@ -198,8 +262,8 @@ export class Brain {
         ? { kind: 'run', steps: r.steps }
         : { kind: 'unmatched', segment: body.trim() };
     } finally {
-      this.typos = true;
-      this.menus = true;
+      this.allowTypos = true;
+      this.readMenus = true;
     }
   }
 
@@ -284,8 +348,9 @@ export class Brain {
       part++;
     };
     for (const seg of this.segments(text)) {
-      if (!this.key(this.canon(this.tokenize(seg)))) continue; // skip "um,"
-      const bare = /^and\s+(.+)$/i.exec(seg)?.[1];
+      const said = this.key(this.canon(this.tokenize(seg)));
+      if (!said) continue; // "um,"
+      const bare = /^and\s+([\s\S]+)$/i.exec(seg)?.[1];
       const s =
         this.planSegment(seg, ctx, depth) ??
         (bare === undefined ? undefined : this.planSegment(bare, ctx, depth));
@@ -328,10 +393,9 @@ export class Brain {
         steps[freeIndex] = { ...merged, part: prev.part, said: `${prev.said}, ${seg}` };
         continue;
       }
-      const said = this.key(this.canon(this.tokenize(seg))); // rule 8
-      const menuApp = ctx.app;
+      const menuApp = ctx.app; // rule 8
       const path =
-        this.menus && menuApp !== undefined
+        this.readMenus && menuApp !== undefined
           ? this.menuItems?.(menuApp).find((p) => this.normalize(p[p.length - 1] ?? '') === said)
           : undefined;
       if (menuApp !== undefined && path) {
@@ -348,16 +412,10 @@ export class Brain {
   private planSegment(seg: string, ctx: Ctx, depth: number): Step[] | undefined {
     const toks = this.canon(this.tokenize(seg));
     // a. macro
-    const said = this.key(toks);
-    const macro =
-      depth < 3
-        ? Object.entries(this.config.macros).find(
-            ([name]) => this.key(this.canon(this.tokenize(name))) === said,
-          )
-        : undefined;
-    if (macro) {
+    const lines = depth < 3 ? this.macros.get(this.key(toks)) : undefined;
+    if (lines) {
       const out: Step[] = [];
-      for (const line of macro[1]) {
+      for (const line of lines) {
         const r = this.planChain(line, ctx.app, ctx.explicit, depth + 1);
         if ('miss' in r) return undefined;
         for (const step of r.steps) {
@@ -385,7 +443,7 @@ export class Brain {
     const ws = seg.split(' ').filter(Boolean);
     const i = ws.findLastIndex((w) => ['in', 'on'].includes(w.toLowerCase()));
     if (i > 0 && i < ws.length - 1) {
-      const target = this.resolveApp(ws.slice(i + 1).join(' '), this.typos);
+      const target = this.resolveApp(ws.slice(i + 1).join(' '), this.allowTypos);
       if (target !== undefined) {
         const step = this.match(
           this.canon(this.tokenize(ws.slice(0, i).join(' '))),
@@ -420,7 +478,7 @@ export class Brain {
       }
     }
     // e. exact, allowing typos in app names
-    if (this.typos) {
+    if (this.allowTypos) {
       const step = this.match(toks, current, true);
       if (step) return done(step);
     }
@@ -466,13 +524,14 @@ export class Brain {
     fuzzy: boolean,
     accept: (s: Step) => boolean = () => true,
   ): Step | undefined {
-    const scoped = this.compiled.filter((c) => c.cmd.app !== undefined && c.cmd.app === app);
-    const global = this.compiled.filter((c) => c.cmd.app === undefined);
-    for (const c of [...scoped, ...global]) {
-      const slots = this.bind(c.pattern, toks, fuzzy && c.cmd.action.type !== 'quitApp');
-      if (!slots) continue;
-      const step = this.makeStep(c.cmd, slots);
-      if (accept(step)) return step;
+    const scoped = app === undefined ? undefined : this.scoped.get(app);
+    for (const list of [scoped ?? [], this.global]) {
+      for (const p of list) {
+        const slots = this.bind(p.pattern, toks, fuzzy && p.cmd.action.type !== 'quitApp');
+        if (!slots) continue;
+        const step = this.makeStep(p.cmd, slots);
+        if (accept(step)) return step;
+      }
     }
     return undefined;
   }
@@ -483,30 +542,33 @@ export class Brain {
 
   /** Slot values if the pattern matches the whole token list. */
   private bind(pattern: Tok[], toks: Tok[], fuzzy: boolean): Record<string, string> | undefined {
+    const skipFillers = (ti: number) => {
+      while (ti < toks.length && toks[ti].filler) ti++;
+      return ti;
+    };
+    /** Can the pattern go on from token `ti`? A command word has to be right there; at the pattern's end, nothing may
+     *  be left. Asked before anything is worked out for a slot, which is what keeps a plan fast. */
+    const fits = (pi: number, ti: number) => {
+      if (pi === pattern.length) return skipFillers(ti) === toks.length;
+      if (pattern[pi].slot !== undefined) return true;
+      return toks[skipFillers(ti)]?.norm === pattern[pi].norm;
+    };
     const go = (
       pi: number,
       ti: number,
       acc: Record<string, string>,
     ): Record<string, string> | undefined => {
-      const skipFillers = () => {
-        while (ti < toks.length && toks[ti].filler) ti++;
-      };
-      if (pi === pattern.length) {
-        skipFillers();
-        return ti === toks.length ? acc : undefined;
-      }
-      const p = pattern[pi];
-      if (!isSlot(p)) {
-        skipFillers();
-        return ti < toks.length && toks[ti].norm === p.norm ? go(pi + 1, ti + 1, acc) : undefined;
-      }
-      const name = p.norm.slice(1, -1);
+      if (!fits(pi, ti)) return undefined;
+      if (pi === pattern.length) return acc;
+      const name = pattern[pi].slot;
+      if (name === undefined) return go(pi + 1, skipFillers(ti) + 1, acc);
       const free = this.isFree(name);
-      if (!free) skipFillers(); // "open the youtube"
-      for (let end = toks.length; end > ti; end--) {
+      const from = free ? ti : skipFillers(ti); // "open the youtube"
+      for (let end = toks.length; end > from; end--) {
         // longest span first
-        const span = toks.slice(ti, end);
-        if (free && !span.some((t) => !t.filler)) continue; // "search this": no text, only a filler
+        if (!fits(pi + 1, end)) continue;
+        const span = toks.slice(from, end);
+        if (free && span.every((t) => t.filler)) continue; // "search this": no text, only a filler
         const raw = span
           .map((t) => t.raw)
           .filter(Boolean)
@@ -527,7 +589,7 @@ export class Brain {
       case 'app':
         return this.resolveApp(raw, fuzzy);
       case 'site':
-        return Object.keys(this.config.sites ?? {}).find((k) => compact(k) === compact(raw));
+        return this.sites.get(compact(raw));
       case 'n':
         return number(raw);
       case 'url': {
@@ -535,19 +597,12 @@ export class Brain {
         return /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(\/\S*)?$/.test(r) ? r : undefined;
       }
     }
-    const values = this.slotValues[name];
+    const values = this.named.get(name);
     if (values) return this.resolveNamed(raw, values, fuzzy);
     // free text mustn't swallow a trailing "in chrome" / "on youtube" (rule 6b)
-    const m = fuzzy ? null : /\s(in|on)\s+(.+)$/i.exec(raw);
-    if (m) {
-      const tail = m[0].split(' ').filter(Boolean).slice(1).join(' ');
-      if (
-        this.resolveApp(tail, false) !== undefined ||
-        this.resolveSlot('site', tail, false) !== undefined
-      ) {
-        return undefined;
-      }
-    }
+    const tail = fuzzy ? undefined : /\s(?:in|on)\s+(.+)$/i.exec(raw)?.[1];
+    if (tail !== undefined && (this.resolveApp(tail, false) ?? this.sites.get(compact(tail))))
+      return undefined;
     return raw;
   }
 
@@ -559,12 +614,12 @@ export class Brain {
   ): string | undefined {
     const s = compact(raw);
     if (!s) return undefined;
-    const hit = values.find(([k]) => compact(k) === s);
+    const hit = values.find(([name]) => name === s);
     if (hit) return hit[1];
-    const prefixed = new Set(values.filter(([k]) => compact(k).startsWith(s)).map(([, v]) => v));
+    const prefixed = new Set(values.filter(([name]) => name.startsWith(s)).map(([, v]) => v));
     if (prefixed.size === 1 && s.length >= 3) return [...prefixed][0];
     if (!fuzzy) return undefined;
-    const close = values.filter(([k]) => levenshtein(compact(k), s) <= (s.length >= 8 ? 2 : 1));
+    const close = values.filter(([name]) => typos(name, s) !== undefined);
     return new Set(close.map(([, v]) => v)).size === 1 ? close[0][1] : undefined;
   }
 
@@ -728,10 +783,10 @@ export class Brain {
         .map((t) => t.norm),
     );
     let best: { phrase: string; score: number } | undefined;
-    for (const c of this.compiled) {
-      if (c.cmd.app !== undefined && c.cmd.app !== app) continue;
-      const score = c.pattern.filter((p) => !isSlot(p) && said.has(p.norm)).length;
-      if (score > (best?.score ?? 0)) best = { phrase: c.cmd.phrases[0] ?? '', score };
+    for (const p of this.phrases) {
+      if (p.cmd.app !== undefined && p.cmd.app !== app) continue;
+      const score = p.words.reduce((n, w) => (said.has(w) ? n + 1 : n), 0);
+      if (score > (best?.score ?? 0)) best = { phrase: p.cmd.phrases[0] ?? '', score };
     }
     return best?.phrase;
   }
@@ -796,32 +851,21 @@ export class Brain {
   /** Alias → exact installed name → (fuzzy only) unique prefix → closest name within 1–2 typos. */
   resolveApp(spoken: string, fuzzy: boolean): string | undefined {
     const s = compact(spoken);
-    const cacheKey = (fuzzy ? '~' : '=') + s;
-    if (this.appCache.has(cacheKey)) return this.appCache.get(cacheKey);
-    let result = s
-      ? (Object.entries(this.config.apps).find(([k]) => compact(k) === s)?.[1] ??
-        this.installedApps.find((a) => compact(a) === s) ??
-        Object.entries(this.appAliases).find(([k]) => compact(k) === s)?.[1] ??
-        Object.values(this.config.apps).find((v) => compact(v) === s))
-      : undefined;
-    if (result === undefined && fuzzy && s.length >= 3) {
-      const names: [string, string][] = [
-        ...this.installedApps.map((a): [string, string] => [a, a]),
-        ...Object.entries(this.appAliases),
-      ];
-      const prefixed = new Set(names.filter(([n]) => compact(n).startsWith(s)).map(([, v]) => v));
-      if (prefixed.size === 1) result = [...prefixed][0];
-      else {
-        const maxDist = s.length >= 8 ? 2 : 1;
-        const scored = [...names, ...Object.entries(this.config.apps)]
-          .map(([n, v]) => ({ v, d: levenshtein(compact(n), s) }))
-          .filter((x) => x.d <= maxDist);
-        const min = Math.min(...scored.map((x) => x.d));
-        const tied = new Set(scored.filter((x) => x.d === min).map((x) => x.v));
-        if (tied.size === 1) result = [...tied][0];
-      }
+    const exact = this.apps.get(s);
+    if (exact !== undefined || !fuzzy || s.length < 3) return exact;
+    if (this.typoCache.has(s)) return this.typoCache.get(s);
+    const prefixed = new Set(this.appNames.filter(([n]) => n.startsWith(s)).map(([, app]) => app));
+    let result = prefixed.size === 1 ? [...prefixed][0] : undefined;
+    if (result === undefined) {
+      const near = [...this.appNames, ...this.appAliasNames].flatMap(([name, app]) => {
+        const n = typos(name, s);
+        return n === undefined ? [] : [{ app, n }];
+      });
+      const fewest = Math.min(...near.map((x) => x.n));
+      const closest = new Set(near.filter((x) => x.n === fewest).map((x) => x.app));
+      if (closest.size === 1) result = [...closest][0];
     }
-    this.appCache.set(cacheKey, result);
+    this.typoCache.set(s, result);
     return result;
   }
 
@@ -830,8 +874,10 @@ export class Brain {
   private tokenize(s: string): Tok[] {
     return s.split(/\s+/).flatMap((word): Tok[] => {
       const raw = word.replace(/^[.,;:!?"“”'()]+|[.,;:!?"“”'()]+$/g, '');
-      if (raw.startsWith('{')) return [{ norm: raw.toLowerCase(), raw, filler: false }];
-      const norm = raw.toLowerCase().replace(/[^\p{L}\p{N}`]/gu, '');
+      const lower = raw.toLowerCase();
+      if (raw.startsWith('{'))
+        return [{ norm: lower, raw, filler: false, slot: lower.slice(1, -1) }];
+      const norm = letters(lower, '`');
       return norm ? [{ norm, raw, filler: false }] : [];
     });
   }
@@ -839,30 +885,29 @@ export class Brain {
   /** Replace synonyms (longest first) and mark filler words. Raw text is kept for slots. */
   private canon(toks: Tok[]): Tok[] {
     const out: Tok[] = [];
-    const at = (i: number, ws: string[]) =>
-      i + ws.length <= toks.length && ws.every((w, k) => toks[i + k].norm === w);
     let i = 0;
-    outer: while (i < toks.length) {
-      if (!isSlot(toks[i])) {
-        for (const [from, to] of this.synonyms) {
-          if (!at(i, from)) continue;
-          const raw = toks
-            .slice(i, i + from.length)
-            .map((t) => t.raw)
-            .join(' ');
-          out.push(...to.map((norm, k) => ({ norm, raw: k === 0 ? raw : '', filler: false })));
-          i += from.length;
-          continue outer;
-        }
-        for (const f of this.fillers) {
-          if (!at(i, f)) continue;
-          out.push(...toks.slice(i, i + f.length).map((t) => ({ ...t, filler: true })));
-          i += f.length;
-          continue outer;
-        }
+    const next = (ws: string[]) => ws.every((w, k) => toks[i + k]?.norm === w);
+    while (i < toks.length) {
+      const t = toks[i];
+      const word = t.slot === undefined;
+      const synonym = word ? this.synonyms.get(t.norm)?.find((s) => next(s.from)) : undefined;
+      const filler = word && !synonym ? this.fillers.get(t.norm)?.find(next) : undefined;
+      if (synonym) {
+        const raw = toks
+          .slice(i, i + synonym.from.length)
+          .map((x) => x.raw)
+          .join(' ');
+        out.push(
+          ...synonym.to.map((norm, k) => ({ norm, raw: k === 0 ? raw : '', filler: false })),
+        );
+        i += synonym.from.length;
+      } else if (filler) {
+        out.push(...toks.slice(i, i + filler.length).map((x) => ({ ...x, filler: true })));
+        i += filler.length;
+      } else {
+        out.push(t);
+        i++;
       }
-      out.push(toks[i]);
-      i++;
     }
     return out;
   }
@@ -925,16 +970,20 @@ function spokenNumber(t: string): number | undefined {
   return ws.length ? n : undefined;
 }
 
-/** Foundation's addingPercentEncoding(withAllowedCharacters: .alphanumerics): letters, marks and digits stay. */
-function percentEncode(s: string): string {
-  let out = '';
-  for (const ch of s) {
-    if (/[\p{L}\p{M}\p{N}]/u.test(ch)) out += ch;
-    else
-      for (const b of new TextEncoder().encode(ch))
-        out += '%' + b.toString(16).toUpperCase().padStart(2, '0');
-  }
-  return out;
+/** Foundation's addingPercentEncoding(withAllowedCharacters: .alphanumerics): only ASCII letters and digits stay. */
+const percentEncode = (s: string) =>
+  Array.from(new TextEncoder().encode(s), (b) =>
+    /[a-z0-9]/i.test(String.fromCharCode(b))
+      ? String.fromCharCode(b)
+      : '%' + b.toString(16).toUpperCase().padStart(2, '0'),
+  ).join('');
+
+/** How many typos `said` is away from `name`: undefined if more than allowed (1, or 2 from 8 letters on). */
+function typos(name: string, said: string): number | undefined {
+  const most = said.length >= 8 ? 2 : 1;
+  if (Math.abs(name.length - said.length) > most) return undefined; // most names stop here
+  const n = levenshtein(name, said);
+  return n <= most ? n : undefined;
 }
 
 export function levenshtein(a: string, b: string): number {
