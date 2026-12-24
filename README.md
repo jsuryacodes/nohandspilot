@@ -79,4 +79,4 @@ never leaves the Mac):
 node scripts/export-stats.mjs    # ~/Library/Application Support/Pilot/usage.jsonl → web/public/stats.json
 ```
 
-Design notes: [web/DESIGN.md](web/DESIGN.md).
+Design notes: [docs/design/system.md](docs/design/system.md). Benchmark: [docs/benchmark.md](docs/benchmark.md).

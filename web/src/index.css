@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* Design tokens: the one place. web/DESIGN.md says what each is for. Tailwind's own colours, sizes,
+/* Design tokens of the winning look (docs/design/system.md has the new ones, not built yet). Tailwind's own colours, sizes,
    radii and shadows are switched off, so nothing outside this block can sneak in.
    Colours are roles, not paint: these are the dark theme's, and [data-theme='light'] below swaps them. */
 @theme {

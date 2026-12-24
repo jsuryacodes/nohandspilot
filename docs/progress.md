@@ -2,6 +2,15 @@
 
 Newest first. Each entry matches a commit on `main`.
 
+## 25 Dec: Redesign started (branch `redesign-v2`, not pushed)
+- The live version (a553a03) is tagged `v1-hackathon-winner`, on this Mac only.
+- Three visual directions written down, "Out loud" chosen: docs/design/directions.md, system.md, two sketches,
+  and screenshots of the old site in docs/design/before.
+- The Brain now says which words it used and which part of the sentence made each step (Readback, in Swift and
+  TypeScript). No screen draws it yet: the app and the site still have the winning look.
+- Fixed: "open Chrome, new tab, and search for cats" didn't match, because of the comma before "and".
+- Baseline and a correction to the 1.1 ms claim: docs/benchmark.md.
+
 ## 31 Oct: Wispr usage card on the website
 - "Built by voice" now shows my Wispr Flow Insights screenshot (`web/public/wispr-usage.png`) in place
   of the empty frame, with the key numbers in its alt text.
