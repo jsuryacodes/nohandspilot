@@ -26,6 +26,7 @@ enum Hands {
 
     /// Chrome profiles as (spoken name, profile directory): display names first, then Google account names.
     static func chromeProfiles() -> [(key: String, value: String)] {
+        if Log.isolated { return [("Personal", "Default"), ("Work", "Profile 1"), ("College", "Profile 2")] }   // never real names in tests or pictures
         let url = URL(fileURLWithPath: NSHomeDirectory() + "/Library/Application Support/Google/Chrome/Local State")
         guard let data = try? Data(contentsOf: url),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -113,7 +114,7 @@ enum Hands {
         case .media(let key): media(key, note: &note)
         case .scroll(let dir, let ticks): return scroll(dir, ticks: ticks)
         case .wait(let ms): usleep(useconds_t(ms * 1000))
-        case .help: DispatchQueue.main.async { HelpWindow.shared.show() }
+        case .help: DispatchQueue.main.async { (NSApp.delegate as? AppDelegate)?.showPhrasebook() }
         case .menu(let app, let path): return Screen.pressMenu(app, path)
         case .click(let target): return Screen.click(target, note: &note)
         case .numbers(let on): return Screen.numbers(on, note: &note)
