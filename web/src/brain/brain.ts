@@ -1,5 +1,6 @@
 // Port of app/Sources/PilotBrain/Brain.swift: text in, plan out. The matching rules are documented at the top
 // of that file. Keep the two identical; if they ever disagree, the Swift is right.
+import type { Part, Word } from './readback';
 
 export interface Site {
   url: string;
@@ -74,6 +75,10 @@ export interface Step {
   id: string;
   say: string;
   actions: Action[];
+  /** Which part of the sentence made this step, counting from 0, and that part as you said it (readback.ts).
+   *  A macro's steps share one part. */
+  part: number;
+  said: string;
   slots: Record<string, string>;
   freeKey?: string; // slot holding free text, for rule 7
 }
@@ -272,27 +277,36 @@ export class Brain {
     const lastFree = () =>
       steps.length && steps[steps.length - 1].freeKey !== undefined ? steps.length - 1 : undefined;
     let freeIndex: number | undefined;
+    let part = 0;
+    const add = (made: Step[], said: string) => {
+      // one part of the sentence and the steps it makes
+      steps.push(...made.map((s) => ({ ...s, part, said })));
+      part++;
+    };
     for (const seg of this.segments(text)) {
       if (!this.key(this.canon(this.tokenize(seg)))) continue; // skip "um,"
-      const s = this.planSegment(seg, ctx, depth);
+      const bare = /^and\s+(.+)$/i.exec(seg)?.[1];
+      const s =
+        this.planSegment(seg, ctx, depth) ??
+        (bare === undefined ? undefined : this.planSegment(bare, ctx, depth));
       if (s) {
-        steps.push(...s);
+        add(s, seg);
         freeIndex = lastFree();
         continue;
       }
       if (/\band\b/i.test(seg)) {
         const parts = seg.split(' and ').map((p) => p.trim());
         const tmp: Ctx = { ...ctx };
-        const sub: Step[] = [];
+        const sub: Step[][] = [];
         let ok = !parts.includes('');
         for (const p of parts) {
           if (!ok) break;
           const r = this.planSegment(p, tmp, depth);
-          if (r) sub.push(...r);
+          if (r) sub.push(r);
           else ok = false;
         }
         if (ok) {
-          steps.push(...sub);
+          sub.forEach((r, i) => add(r, (i ? 'and ' : '') + parts[i]));
           Object.assign(ctx, tmp);
           freeIndex = lastFree();
           continue;
@@ -311,7 +325,7 @@ export class Brain {
         }
         const merged = this.makeStep(cmd, slots);
         if (merged.actions[0]?.kind !== 'openApp') merged.actions.unshift(...lead);
-        steps[freeIndex] = merged;
+        steps[freeIndex] = { ...merged, part: prev.part, said: `${prev.said}, ${seg}` };
         continue;
       }
       const said = this.key(this.canon(this.tokenize(seg))); // rule 8
@@ -321,12 +335,8 @@ export class Brain {
           ? this.menuItems?.(menuApp).find((p) => this.normalize(p[p.length - 1] ?? '') === said)
           : undefined;
       if (menuApp !== undefined && path) {
-        steps.push({
-          id: 'menu',
-          say: path.join(' › '),
-          actions: [{ kind: 'menu', app: menuApp, path }],
-          slots: {},
-        });
+        const actions: Action[] = [{ kind: 'menu', app: menuApp, path }];
+        add([{ id: 'menu', say: path.join(' › '), actions, part, said: seg, slots: {} }], seg);
         freeIndex = undefined;
         continue;
       }
@@ -697,6 +707,8 @@ export class Brain {
       id: cmd.id,
       say,
       actions,
+      part: 0, // planChain says which part of the sentence it was
+      said: '',
       slots,
       freeKey: Object.keys(slots).find((k) => this.isFree(k)),
     };
@@ -722,6 +734,61 @@ export class Brain {
       if (score > (best?.score ?? 0)) best = { phrase: c.cmd.phrases[0] ?? '', score };
     }
     return best?.phrase;
+  }
+
+  // MARK: readback (Readback.swift)
+
+  /** How to show `text`, given the plan the Brain made of it. */
+  readback(text: string, plan: Plan): Part[] {
+    const body = this.stripTrigger(text) ?? text;
+    switch (plan.kind) {
+      case 'notForPilot':
+        return [];
+      case 'run': {
+        const parts: Part[] = [];
+        plan.steps.forEach((step, i) => {
+          if (i > 0 && plan.steps[i - 1].part === step.part) return;
+          const next = plan.steps.findIndex((s, k) => k > i && s.part !== step.part);
+          const words = this.words(step.said, this.freeText(step), i === 0);
+          parts.push({ words, steps: [i, next < 0 ? plan.steps.length : next], missed: false });
+        });
+        return parts;
+      }
+      case 'unmatched': {
+        const said = this.segments(body).filter((s) => this.key(this.canon(this.tokenize(s))));
+        // only small words ("thank you"): still show what was heard
+        return (said.length || !plan.segment ? said : [plan.segment]).map((seg, i) => ({
+          words: this.words(seg, undefined, i === 0),
+          steps: [0, 0],
+          missed: seg === plan.segment,
+        }));
+      }
+      default: {
+        // teach, forget: one part, because the commas belong to what's being taught
+        const words = body.trim().split(' ').filter(Boolean);
+        return words.length
+          ? [{ words: words.map((w) => ({ text: w, used: true })), steps: [0, 0], missed: false }]
+          : [];
+      }
+    }
+  }
+
+  /** Text that's typed or searched for exactly as spoken: its small words count too ("search for the best pizza"). */
+  private freeText(step: Step): string | undefined {
+    // matched like a command: "the Send button" is "send button"
+    if (step.actions.some((a) => a.kind === 'click' || a.kind === 'copyLink')) return undefined;
+    return step.freeKey === undefined ? undefined : step.slots[step.freeKey];
+  }
+
+  private words(said: string, free: string | undefined, first: boolean): Word[] {
+    const toks = this.canon(this.tokenize(said));
+    const kept = free === undefined ? undefined : span(free, toks);
+    return toks.flatMap((t, i) => {
+      if (!t.raw) return []; // the second half of a synonym: "look up" → "search for"
+      const joint = i === 0 && !first && t.norm === 'and';
+      const inFree = kept !== undefined && i >= kept[0] && i < kept[1];
+      return [{ text: t.raw, used: inFree || !(t.filler || joint) }];
+    });
   }
 
   // MARK: apps
@@ -811,6 +878,20 @@ export class Brain {
   normalize(s: string): string {
     return this.key(this.canon(this.tokenize(s.replaceAll('&', ' and '))));
   }
+}
+
+/** Which tokens spell `text`, ignoring punctuation. */
+function span(text: string, toks: Tok[]): [number, number] | undefined {
+  const want = compact(text);
+  for (let start = 0; start < toks.length; start++) {
+    let got = '';
+    for (let end = start; end < toks.length; end++) {
+      got += compact(toks[end].raw);
+      if (got === want) return [start, end + 1];
+      if (!want.startsWith(got)) break;
+    }
+  }
+  return undefined;
 }
 
 function number(raw: string): string | undefined {

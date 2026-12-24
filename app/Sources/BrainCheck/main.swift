@@ -317,6 +317,42 @@ check(woke("Dictate."), trigger: false, [.dictate])
 check(woke("Rome."), trigger: false, nil)   // Wispr caught only a scrap: nothing runs (Pilot's own words never fill it in)
 if woke("Pilots are great") != "Pilots are great" { failures += 1; print("FAIL: \"Pilots\" isn't the name") }
 
+// a comma before "and" (Wispr writes one in a list of three)
+check("Pilot, open Chrome, new tab, and search for Docker networking.", [chrome, .keys("cmd+t"), .keys("cmd+l"), .type("Docker networking"), .keys("enter")])
+check("Pilot, open Chrome, and open a new tab", [chrome, .keys("cmd+t")])
+check("Pilot, search for salt, and pepper", app: "Google Chrome", [.keys("cmd+l"), .type("salt, and pepper"), .keys("enter")])   // still text
+
+// readback: which words were used (capitals here), which part makes which steps, what was missed
+func shown(_ text: String, app: String? = nil) -> String {
+    let plan = brain.plan(text, frontmostApp: app)
+    var steps: [Step] = []
+    if case .run(let s) = plan { steps = s }
+    return brain.readback(text, plan).parts.map { p in
+        (p.missed ? "?" : "") + p.words.map { $0.used ? $0.text.uppercased() : $0.text.lowercased() }.joined(separator: " ")
+            + p.steps.flatMap { steps[$0].hands }.map { h -> String in
+                switch h {
+                case .app(let a): return " > \(a)"
+                case .keys(let k, let n): return " > " + k.joined() + (n > 1 ? "x\(n)" : "")
+                case .types(let t): return " > '\(t)'"
+                case .does(let d): return " > \(d)"
+                }
+            }.joined()
+    }.joined(separator: " | ")
+}
+func readback(_ text: String, app: String? = nil, _ expected: String, line: Int = #line) {
+    let got = shown(text, app: app)
+    if got != expected { failures += 1; print("FAIL line \(line): readback of \"\(text)\"\n  got:      \(got)\n  expected: \(expected)") }
+}
+readback("Pilot, can you open Chrome, new tab, and search for the best pizza", "can you OPEN CHROME > Google Chrome | NEW TAB > ⌘T | and SEARCH FOR THE BEST PIZZA > ⌘L > 'the best pizza' > ↩")
+readback("Pilot, study mode", "STUDY MODE > Google Chrome > ⌘T > Claude > ⌘N")
+readback("Pilot, open Chrome, blorp the thing, new tab", "OPEN CHROME | ?BLORP the THING | NEW TAB")
+readback("Pilot, select the last 3 words", "SELECT the LAST 3 WORDS > ⌥⇧←x3")
+readback("Pilot, type hello, how are you", "TYPE HELLO HOW ARE YOU > 'hello, how are you'")
+readback("Pilot, click on the Send button", "CLICK ON the SEND BUTTON > clicks “send button”")
+readback("Pilot, thank you", "?thank you")
+readback("Pilot, when I say focus time, do mute", "WHEN I SAY FOCUS TIME, DO MUTE")
+readback("I built it for fun.", "")
+
 // training sentences for the speech recognizer: slots filled, no braces left
 let training = brain.trainingPhrases()
 for t in ["open chrome", "scroll right across space", "click 12", "pause video", "study mode", "switch to College profile"] where !training.contains(t) {

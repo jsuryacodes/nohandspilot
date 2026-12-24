@@ -9,8 +9,9 @@
 //     "focus time" may reach Time Machine by prefix, yet a taught phrase wins over that anyway) and
 //     commands that don't plan right now.
 //     Taught phrases are stored in learned.json (same shape as macros) and match like macros (6a).
-//  2. Chain split on , ; . ! ? and the words "then" / "and then". A segment that doesn't match and
-//     contains "and" is retried as two commands split on "and".
+//  2. Chain split on , ; . ! ? and the words "then" / "and then". A segment that doesn't match is retried
+//     without a leading "and" ("open Chrome, new tab, and search for cats": Wispr writes that comma), then,
+//     if it contains "and", as two commands split on it.
 //  3. Words are lowercased, punctuation dropped, synonyms replaced (longest first) and filler words
 //     skipped. Phrases go through the same steps, so "Can you open the new tab?" == "open new tab".
 //  4. Command words must match exactly. Slots:
@@ -106,6 +107,10 @@ public struct Step: Equatable {
     public var id: String
     public var say: String
     public var actions: [Action]
+    /// Which part of the sentence made this step, counting from 0, and that part as you said it (Readback.swift).
+    /// A macro's steps share one part.
+    public var part = 0
+    public var said = ""
     var slots: [String: String] = [:]
     var freeKey: String? = nil       // slot holding free text, for rule 7
 }
@@ -243,17 +248,28 @@ public final class Brain {
         var app = app, explicit = explicit
         func lastFree() -> Int? { steps.last?.freeKey != nil ? steps.count - 1 : nil }
         var freeIndex: Int?
+        var part = 0
+        func add(_ made: [Step], said: String) {   // one part of the sentence and the steps it makes
+            steps += made.map { var s = $0; s.part = part; s.said = said; return s }
+            part += 1
+        }
         for seg in segments where !key(canon(tokenize(seg))).isEmpty {   // skip "um,"
-            if let s = planSegment(seg, app: &app, explicit: &explicit, depth: depth) {
-                steps += s
+            let bare = seg.range(of: "^and\\s+", options: [.regularExpression, .caseInsensitive]).map { String(seg[$0.upperBound...]) }
+            if let s = planSegment(seg, app: &app, explicit: &explicit, depth: depth)
+                ?? bare.flatMap({ planSegment($0, app: &app, explicit: &explicit, depth: depth) }) {
+                add(s, said: seg)
                 freeIndex = lastFree()
                 continue
             }
             if seg.range(of: "\\band\\b", options: [.regularExpression, .caseInsensitive]) != nil {
                 let parts = seg.components(separatedBy: " and ").map { $0.trimmingCharacters(in: .whitespaces) }
-                var tmpApp = app, tmpExplicit = explicit, sub: [Step] = [], ok = !parts.contains("")
-                for p in parts where ok { if let s = planSegment(p, app: &tmpApp, explicit: &tmpExplicit, depth: depth) { sub += s } else { ok = false } }
-                if ok { steps += sub; app = tmpApp; explicit = tmpExplicit; freeIndex = lastFree(); continue }
+                var tmpApp = app, tmpExplicit = explicit, sub: [[Step]] = [], ok = !parts.contains("")
+                for p in parts where ok { if let s = planSegment(p, app: &tmpApp, explicit: &tmpExplicit, depth: depth) { sub.append(s) } else { ok = false } }
+                if ok {
+                    for (i, s) in sub.enumerated() { add(s, said: (i > 0 ? "and " : "") + parts[i]) }
+                    app = tmpApp; explicit = tmpExplicit; freeIndex = lastFree()
+                    continue
+                }
             }
             if let i = freeIndex, let freeKey = steps[i].freeKey, let cmd = config.commands.first(where: { $0.id == steps[i].id }) {   // rule 7
                 var slots = steps[i].slots
@@ -261,12 +277,14 @@ public final class Brain {
                 let lead = Array(steps[i].actions.prefix { if case .openApp = $0 { return true } else { return false } })
                 var merged = makeStep(cmd, slots: slots)
                 if case .openApp? = merged.actions.first {} else { merged.actions.insert(contentsOf: lead, at: 0) }
+                merged.part = steps[i].part
+                merged.said = steps[i].said + ", " + seg
                 steps[i] = merged
                 continue
             }
             let said = key(canon(tokenize(seg)))   // rule 8
             if menus, let a = app, let path = menuItems?(a).first(where: { normalize($0.last ?? "") == said }) {
-                steps.append(Step(id: "menu", say: path.joined(separator: " › "), actions: [.menu(a, path)]))
+                add([Step(id: "menu", say: path.joined(separator: " › "), actions: [.menu(a, path)])], said: seg)
                 freeIndex = nil
                 continue
             }

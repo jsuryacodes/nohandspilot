@@ -2,6 +2,7 @@
 import commands from '@commands';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { Brain, type Action, type Config, type Plan } from './brain';
+import { hands, type Hand } from './readback';
 
 // prettier-ignore
 const profiles: [string, string][] = [
@@ -578,6 +579,57 @@ describe('wake word (30 Oct): only Wispr\'s text runs, never Apple\'s words; a l
   woke('Rome.', undefined); // Wispr caught only a scrap: nothing runs (Pilot's own words never fill it in)
   test('"Pilots" isn\'t the name', () =>
     expect(brain.wakeCommand('Pilots are great')).toBe('Pilots are great'));
+});
+
+describe('a comma before "and" (Wispr writes one in a list of three)', () => {
+  const search = (t: string) => [keys('cmd+l'), typed(t), keys('enter')];
+  check('Pilot, open Chrome, new tab, and search for Docker networking.', [
+    chrome,
+    keys('cmd+t'),
+    ...search('Docker networking'),
+  ]);
+  check('Pilot, open Chrome, and open a new tab', [chrome, keys('cmd+t')]);
+  check('Pilot, search for salt, and pepper', search('salt, and pepper'), { app: 'Google Chrome' }); // still text
+});
+
+describe('readback: which words were used (capitals here), which part makes which steps, what was missed', () => {
+  const show = (h: Hand) =>
+    h.kind === 'app'
+      ? h.name
+      : h.kind === 'keys'
+        ? h.keys.join('') + (h.times > 1 ? `x${h.times}` : '')
+        : h.kind === 'types'
+          ? `'${h.text}'`
+          : h.text;
+  const shown = (text: string) => {
+    const plan = brain.plan(text);
+    const steps = plan.kind === 'run' ? plan.steps : [];
+    return brain
+      .readback(text, plan)
+      .map(
+        (p) =>
+          (p.missed ? '?' : '') +
+          p.words.map((w) => (w.used ? w.text.toUpperCase() : w.text.toLowerCase())).join(' ') +
+          steps
+            .slice(...p.steps)
+            .flatMap(hands)
+            .map((h) => ` > ${show(h)}`)
+            .join(''),
+      )
+      .join(' | ');
+  };
+  // prettier-ignore
+  test.each([
+    ['Pilot, can you open Chrome, new tab, and search for the best pizza', "can you OPEN CHROME > Google Chrome | NEW TAB > ⌘T | and SEARCH FOR THE BEST PIZZA > ⌘L > 'the best pizza' > ↩"],
+    ['Pilot, study mode', 'STUDY MODE > Google Chrome > ⌘T > Claude > ⌘N'],
+    ['Pilot, open Chrome, blorp the thing, new tab', 'OPEN CHROME | ?BLORP the THING | NEW TAB'],
+    ['Pilot, select the last 3 words', 'SELECT the LAST 3 WORDS > ⌥⇧←x3'],
+    ['Pilot, type hello, how are you', "TYPE HELLO HOW ARE YOU > 'hello, how are you'"],
+    ['Pilot, click on the Send button', 'CLICK ON the SEND BUTTON > clicks “send button”'],
+    ['Pilot, thank you', '?thank you'],
+    ['Pilot, when I say focus time, do mute', 'WHEN I SAY FOCUS TIME, DO MUTE'],
+    ['I built it for fun.', ''],
+  ])('%s', (text, expected) => expect(shown(text)).toBe(expected));
 });
 
 describe('training sentences for the speech recognizer: slots filled, no braces left', () => {
