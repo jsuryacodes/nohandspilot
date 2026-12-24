@@ -9,5 +9,6 @@ let package = Package(
         .executableTarget(name: "Pilot", dependencies: ["PilotBrain"]),
         .executableTarget(name: "BrainCheck", dependencies: ["PilotBrain"]),
         .executableTarget(name: "Bench", dependencies: ["PilotBrain"]),
+        .testTarget(name: "PilotBrainTests", dependencies: ["PilotBrain"]),
     ]
 )
