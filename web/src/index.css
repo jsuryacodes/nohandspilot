@@ -164,6 +164,10 @@
   strong {
     font-weight: 700;
   }
+  p,
+  li {
+    text-wrap: pretty;
+  }
 }
 
 @layer components {

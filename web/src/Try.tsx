@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { APPS } from './brain/site';
-import { RELEASES_URL } from './config';
 import { Mark } from './desktop/draw';
 import { Stage } from './desktop/Stage';
 import { useMac } from './desktop/useMac';
@@ -63,7 +62,7 @@ function MenuBar({ front }: { front: (typeof APPS)[number] }) {
       </span>
       <span className="flex-1" />
       <a
-        href={RELEASES_URL}
+        href="/#get"
         className="hidden whitespace-nowrap font-semibold underline-offset-4 hover:underline sm:block"
       >
         Get it for Mac

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useStats } from '../stats';
 import { Footer, GetIt } from './GetIt';
 import { Hero } from './Hero';
@@ -9,6 +10,11 @@ import { Story } from './Story';
 
 export function Landing() {
   const stats = useStats();
+  const loaded = stats !== undefined;
+  useEffect(() => {
+    // a link to a section ("/#get") arrives before the section does, and before the numbers above it
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }, [loaded]);
   return (
     <>
       <a

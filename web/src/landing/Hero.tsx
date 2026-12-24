@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { GITHUB_URL, RELEASES_URL } from '../config';
+import { GITHUB_URL } from '../config';
 import { Mark } from '../desktop/draw';
 import { Stage } from '../desktop/Stage';
 import { useMac } from '../desktop/useMac';
@@ -47,7 +47,7 @@ export function Hero() {
             </nav>
             <ThemeSwitch />
             <a
-              href={RELEASES_URL}
+              href="#get"
               className="loud tongue-button hidden bg-throat px-5 pb-3 pt-2 text-[1.0625rem] text-tongue hover:bg-throat-2 sm:block"
             >
               Get it for Mac

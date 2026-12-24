@@ -11,7 +11,7 @@ export function GetIt() {
       className="on-state tongue-big relative z-10 bg-mint"
     >
       <div className="mx-auto max-w-[1432px] px-5 py-20 md:px-14 md:py-28">
-        <div className="grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <div className="grid grid-cols-1 gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
           <div>
             <h2 id="get-title" className="loud text-loud-1 text-balance">
               <span className="quiet">Now put your</span> hands down
@@ -21,7 +21,7 @@ export function GetIt() {
                 href={RELEASES_URL}
                 className="loud tongue-button bg-throat px-7 pb-4 pt-3 text-loud-3 text-mint hover:bg-throat-2"
               >
-                Get it for Mac
+                Download for Mac
               </a>
               <a
                 href="/try"
@@ -30,13 +30,20 @@ export function GetIt() {
                 Try it here first
               </a>
             </div>
-            <p className="mt-7 max-w-[40ch] text-body">
-              Free and open source. Needs macOS 13 or later and Wispr Flow.{' '}
+            <p className="mt-7 max-w-[42ch] text-body">
+              Free and open source. It needs macOS 13 or later and Wispr Flow. Or{' '}
               <a href={GITHUB_URL} className="font-semibold underline underline-offset-4">
-                Read the code
-              </a>
-              , or build it yourself with one script.
+                read the code
+              </a>{' '}
+              and build it yourself, which skips step&nbsp;1:
             </p>
+            <pre
+              tabIndex={0}
+              aria-label="Commands to build it yourself"
+              className="mt-4 max-w-full overflow-x-auto rounded-[14px_14px_34px_34px] bg-throat px-6 pb-6 pt-5 font-code text-[0.9375rem] leading-relaxed text-mint"
+            >{`git clone ${GITHUB_URL}
+cd nohandspilot
+app/build.sh`}</pre>
           </div>
           <ol className="border-t-[2.5px] border-throat">
             {SETUP.map((s, i) => (

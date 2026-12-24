@@ -122,6 +122,15 @@ test.describe('the front page', () => {
     await expect(page.locator('iframe')).toHaveAttribute('src', /embed\/gMNiggA7Vck/);
   });
 
+  test('a link to a section lands on it', async ({ page }) => {
+    await page.goto('/#get');
+    await expect(page.getByRole('heading', { name: /hands down/ })).toBeInViewport();
+    await expect(page.getByRole('link', { name: 'Download for Mac' })).toHaveAttribute(
+      'href',
+      /releases\/latest$/,
+    );
+  });
+
   test('phrases open the Mac with that command', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('tab', { name: 'VS Code' }).click();
