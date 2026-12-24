@@ -29,8 +29,8 @@ In light mode the ink is `throat` on `stage` and `enamel`. In dark mode it's `to
 with `#FFDFE5` for long text. On tongue, mint and gold the ink is always `throat`, in both modes. The lowest contrast
 in use is 4.7:1 (`throat` at 70% on `tongue`).
 
-Colour never works alone. Done also has a tick, missed also has a wavy underline and says so, and every state has
-a plain-language line.
+Colour never works alone. Done also has a tick, missed is turned inside out with a wavy underline and says so, and
+every state has a plain-language line.
 
 ## Type
 
@@ -47,6 +47,19 @@ Tracking for the loud voice: −0.028em from 64 px, −0.02em from 32 px, −0.0
 Line height 0.98 for sentences on screen, 1.5 for reading. Code blocks use the system's own monospace.
 
 Not used: all-caps labels, a small label above a heading, one highlighted word in a headline, arrows on links.
+
+## The mark
+
+A screen with its tongue out: an outline with a filled tongue hanging from its top edge (`Mark` in
+`web/src/desktop/draw.tsx`; the app draws the same shape in the menu bar, where the tongue gets longer while it
+listens). The app icon and favicon (`web/public/favicon.svg`) are the close-up: a dark mouth, the tongue, and the
+sound wave from the first icon on it.
+
+## The drawn Mac
+
+On the website your commands act on a Mac drawn in one ink: outlines, hatching, solid shapes, and striped title
+bars on the window in front, as the first Macs had. It's always real size. The Dock is at the side, so windows keep their
+height. Pages in it are stand-ins, and say so.
 
 ## Shape
 
@@ -66,7 +79,7 @@ a drawing, no blur, no gradients. Only something floating over other apps gets a
 
 ## The voice line
 
-One stroke whose thickness is how loud you are, growing from left to right as you speak. When Wispr Flow's text
+One brush stroke whose thickness is how loud you are, growing from left to right as you speak. When Wispr Flow's text
 arrives, each word rises out of its stretch of the line. In the app it's the microphone's real level. On the website
 it's your microphone's, or a level measured from macOS's own voice reading the example (`web/src/voice/lines.json`).
 
@@ -76,11 +89,11 @@ it's your microphone's, or a level measured from macOS's own voice reading the e
 |---|---|---|---|
 | Listening | tongue | the voice line, with your voice | Listening |
 | Writing | tongue | the line holds still | Wispr Flow is writing it down |
-| Heard | parts in tongue-light | words rise, skipped ones go thin | |
+| Heard | parts in tongue-light | words rise out of the line, the skipped ones thin | what it will do, under each part |
 | Doing | mint fills the part, left to right | its keys press down | |
 | Done | mint, with a tick | | Done in 0.4 s |
-| Missed | the missed part in gold, wavy underline | | Didn't catch this part, so nothing ran |
-| Failed | the failed part in gold | | the reason, and what to say next |
+| Missed | gold. The missed part is the ink turned inside out (gold on throat, wavy underline); the others go thin, because nothing ran | | Nothing ran, and the closest thing it knows |
+| Failed | gold. Parts already done stay mint, the failed one is inside out | | the reason, and what to say next |
 | Needs a permission | gold | | what to turn on, and where |
 
 One-step commands that worked stay small: one line, 1.4 s. You say "scroll down" a lot.
