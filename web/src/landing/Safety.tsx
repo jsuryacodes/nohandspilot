@@ -20,8 +20,8 @@ const RULES = [
     text: 'If a sentence doesn’t start with “Pilot”, it’s typed the way it always was.',
   },
   {
-    title: 'It never picks between two',
-    text: 'Two buttons with the same name get a number each, and it waits for you to choose.',
+    title: 'It asks instead of guessing',
+    text: 'When it finds two buttons with the same name, it numbers them and waits for you to choose.',
   },
   {
     title: 'Only an app’s name can be misheard',
