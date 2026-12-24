@@ -126,39 +126,67 @@ public enum Plan: Equatable {
 public final class Brain {
     public let config: Config
     let installedApps: [String]
-    /// Other names apps go by, e.g. ["OBS Studio": "OBS"] (display name → .app file name).
-    let appAliases: [String: String]
-    /// Runtime slot values, e.g. ["profile": [("Jaya Surya", "Profile 2"), ...]]. Earlier entries win ties.
+    /// Runtime slot values, e.g. ["profile": [("Alex Kim", "Profile 2"), ...]]. Earlier entries win ties.
     let slotValues: [String: [(key: String, value: String)]]
     /// Title paths of a running app's enabled menu items, e.g. [["File", "Export as PDF…"]] (rule 8).
     public var menuItems: ((_ app: String) -> [[String]])?
-    private var compiled: [(cmd: Command, pattern: [Tok], literals: Int)] = []
-    private let synonyms: [([String], [String])]
-    private let fillers: [[String]]
-    private let triggerRegex: NSRegularExpression
-    private var appCache: [String: String?] = [:]
-    private static let builtinSlots: Set<String> = ["app", "site", "n", "url"]
+    private var allowTypos = true, readMenus = true   // plan()'s options, for the length of one call
+    private var typoCache: [String: String?] = [:]
 
+    /// One way to say a command, ready to match. A class, so that going through all of them copies nothing.
+    private final class Phrase {
+        let cmd: Command, pattern: [Tok]
+        let words: [String]   // its command words: the more there are, the more specific it is (rule 5)
+        init(_ cmd: Command, _ pattern: [Tok]) { self.cmd = cmd; self.pattern = pattern; words = pattern.filter { $0.slot == nil }.map(\.norm) }
+    }
+
+    // Everything a plan looks up is worked out once, in init, so a plan only reads it.
+    private var phrases: [Phrase] = []             // most command words first (rule 5)
+    private var scoped: [String: [Phrase]] = [:]   // the same, for one app's own commands
+    private var global: [Phrase] = []              // and for the ones that work anywhere
+    private var macros: [String: [String]] = [:]   // by normalised name
+    private let synonyms: [String: [(from: [String], to: [String])]]   // by first word, longest first
+    private let fillers: [String: [[String]]]                          // by first word, longest first
+    private var apps: [String: String] = [:]       // compact name → app
+    private var appNames: [(name: String, app: String)] = [], appAliasNames: [(name: String, app: String)] = []   // compact, for typos
+    private var sites: [String: String] = [:]      // compact name → its key in config.sites
+    private var named: [String: [(name: String, value: String)]] = [:]   // slotValues with compact names
+    private let trigger: NSRegularExpression
+
+    /// `appAliases`: other names apps go by, e.g. ["OBS Studio": "OBS"] (display name → .app file name).
     public init(config: Config, installedApps: [String] = [], appAliases: [String: String] = [:], slotValues: [String: [(key: String, value: String)]] = [:]) {
         self.config = config
         self.installedApps = installedApps
-        self.appAliases = appAliases
         self.slotValues = slotValues
         func words(_ s: String) -> [String] {
             s.split(whereSeparator: { $0.isWhitespace }).map { String($0).lowercased().filter { $0.isLetter || $0.isNumber || $0 == "`" } }.filter { !$0.isEmpty }
         }
-        synonyms = config.synonyms.map { (words($0.key), words($0.value)) }.sorted { $0.0.count > $1.0.count }
-        fillers = config.fillerWords.map(words).filter { !$0.isEmpty }.sorted { $0.count > $1.count }
+        let pairs = config.synonyms.map { (from: words($0.key), to: words($0.value)) }.filter { !$0.from.isEmpty }
+        synonyms = Dictionary(grouping: pairs.sorted { $0.from.count > $1.from.count }) { $0.from[0] }
+        let small = config.fillerWords.map(words).filter { !$0.isEmpty }
+        fillers = Dictionary(grouping: small.sorted { $0.count > $1.count }) { $0[0] }
         let triggers = config.triggerWords.sorted { $0.count > $1.count }
             .map { $0.split(separator: " ").map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: "[\\s,.!:]+") }
-        triggerRegex = try! NSRegularExpression(pattern: "^[\\s\"'“]*(?:\(triggers.joined(separator: "|")))\\b[\\s,.!:;-]*", options: .caseInsensitive)
-        for cmd in config.commands {
-            for phrase in cmd.phrases {
-                let pattern = canon(tokenize(phrase)).filter { !$0.filler }
-                compiled.append((cmd, pattern, pattern.filter { !$0.isSlot }.count))
-            }
+        trigger = Self.regex("^[\\s\"'“]*(?:\(triggers.joined(separator: "|")))\\b[\\s,.!:;-]*")
+
+        phrases = config.commands.flatMap { cmd in cmd.phrases.map { Phrase(cmd, canon(tokenize($0)).filter { !$0.filler }) } }
+        phrases.sort { $0.words.count > $1.words.count }   // stable: JSON order breaks ties
+        global = phrases.filter { $0.cmd.app == nil }
+        scoped = Dictionary(grouping: phrases.filter { $0.cmd.app != nil }) { $0.cmd.app! }
+
+        // Where two names come out the same, the first one keeps it. A name with no letters can't be said.
+        func index<T>(_ names: [(String, T)], by key: (String) -> String) -> [String: T] {
+            Dictionary(names.map { (key($0.0), $0.1) }.filter { !$0.0.isEmpty }, uniquingKeysWith: { first, _ in first })
         }
-        compiled.sort { $0.literals > $1.literals }   // stable: JSON order breaks ties
+        let aliases = config.apps.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
+        let displayNames = appAliases.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
+        let shown = installedApps.map { ($0, $0) } + displayNames
+        apps = index(aliases + shown + aliases.map { ($0.1, $0.1) }, by: compact)
+        appNames = shown.map { (name: compact($0.0), app: $0.1) }
+        appAliasNames = aliases.map { (name: compact($0.0), app: $0.1) }
+        sites = index((config.sites ?? [:]).keys.sorted().map { ($0, $0) }, by: compact)
+        macros = index(config.macros.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }, by: { key(canon(tokenize($0))) })
+        named = slotValues.mapValues { $0.map { (name: compact($0.key), value: $0.value) } }
     }
 
     public convenience init(json: Data, installedApps: [String] = [], appAliases: [String: String] = [:], slotValues: [String: [(key: String, value: String)]] = [:]) throws {
@@ -167,19 +195,15 @@ public final class Brain {
 
     /// Text after the trigger word, or nil if the text isn't addressed to Pilot.
     public func stripTrigger(_ text: String) -> String? {
-        let ns = text as NSString
-        guard let m = triggerRegex.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) else { return nil }
-        return ns.substring(from: m.range.upperBound)
+        trigger.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)).map { (text as NSString).substring(from: $0.range.upperBound) }
     }
-
-    private var typos = true, menus = true
 
     /// `typos: false` skips typo-tolerant app names (step 6e), e.g. to ask whether a phrase is already taken.
     /// `menus: false` skips menu items (rule 8), so nothing reads the screen.
     public func plan(_ text: String, frontmostApp: String?, requireTrigger: Bool = true, typos: Bool = true, menus: Bool = true) -> Plan {
-        self.typos = typos
-        self.menus = menus
-        defer { self.typos = true; self.menus = true }
+        allowTypos = typos
+        readMenus = menus
+        defer { allowTypos = true; readMenus = true }
         var body = text
         if let rest = stripTrigger(text) { body = rest } else if requireTrigger { return .notForPilot }
         if let teaching = teaching(body) { return teaching }
@@ -219,31 +243,49 @@ public final class Brain {
     /// Rule 1b, on the raw text so commas stay inside: "when I say X, do A, B", "teach that: A", "that means A", "forget X".
     private func teaching(_ body: String) -> Plan? {
         let s = body.trimmingCharacters(in: .whitespacesAndNewlines)
-        func groups(_ pattern: String) -> [String]? {
-            guard let m = try! NSRegularExpression(pattern: pattern, options: .caseInsensitive).firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) else { return nil }
-            return (1..<m.numberOfRanges).map { String(s[Range(m.range(at: $0), in: s)!]) }
-        }
         func clean(_ t: String) -> String { t.trimmingCharacters(in: CharacterSet(charactersIn: "\"“”'‘’.,:;!?").union(.whitespaces)) }
         func commands(_ t: String) -> [String] { segments(t).filter { !key(canon(tokenize($0))).isEmpty } }
-        if let g = groups(#"^when i say\s+(.+?)[\s,]*\b(?:do|run)\b[\s:,]*(.+)$"#) { return .teach(phrase: clean(g[0]), commands: commands(g[1])) }
-        if let g = groups(#"^(?:teach that|that means)\b[\s:,-]*(.+)$"#) { return .teach(phrase: nil, commands: commands(g[0])) }
-        if let g = groups(#"^forget\s+(.+)$"#) { return .forget(clean(g[0])) }
+        if let g = Self.groups(Self.whenISay, s) { return .teach(phrase: clean(g[0]), commands: commands(g[1])) }
+        if let g = Self.groups(Self.teachThat, s) { return .teach(phrase: nil, commands: commands(g[0])) }
+        if let g = Self.groups(Self.forget, s) { return .forget(clean(g[0])) }
         return nil
+    }
+
+    // MARK: patterns, compiled once
+
+    private static let whenISay = regex(#"^when i say\s+(.+?)[\s,]*\b(?:do|run)\b[\s:,]*(.+)$"#)
+    private static let teachThat = regex(#"^(?:teach that|that means)\b[\s:,-]*(.+)$"#)
+    private static let forget = regex(#"^forget\s+(.+)$"#)
+    private static let separator = regex(#"[,;!?]+|\.(?=\s|$)|\band then\b|\bthen\b"#)   // rule 2
+    private static let leadingAnd = regex(#"^and\s+([\s\S]+)$"#)
+    private static let anyAnd = regex(#"\band\b"#)
+    private static let inOrOn = regex(#"\s(?:in|on)\s+(.+)$"#)                                // rule 6b
+    private static let address = regex(#"^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(/\S*)?$"#)
+
+    /// The patterns are ours, so one that doesn't compile is a bug: stop at once.
+    private static func regex(_ pattern: String) -> NSRegularExpression {
+        try! NSRegularExpression(pattern: pattern, options: .caseInsensitive)
+    }
+
+    /// What the pattern's groups matched (the first match in `s`), or nil.
+    private static func groups(_ regex: NSRegularExpression, _ s: String) -> [String]? {
+        regex.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)).map { m in
+            (1..<m.numberOfRanges).map { Range(m.range(at: $0), in: s).map { String(s[$0]) } ?? "" }
+        }
     }
 
     // MARK: chain
 
     struct Miss: Error { var segment: String; var app: String? }
 
-    /// `explicit`: the current app was chosen by this chain (not just whatever happened to be in front).
     /// Rule 2's split, without the "and" retry.
     func segments(_ text: String) -> [String] {
-        text.replacingOccurrences(of: "(?i)[,;!?]+|\\.(?=\\s|$)|\\band then\\b|\\bthen\\b", with: "\u{1}", options: .regularExpression)
+        Self.separator.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "\u{1}")
             .split(separator: "\u{1}").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     }
 
+    /// `explicit`: the current app was chosen by this chain (not just whatever happened to be in front).
     private func planChain(_ text: String, app: String?, explicit: Bool, depth: Int) -> Result<[Step], Miss> {
-        let segments = self.segments(text)
         var steps: [Step] = []
         var app = app, explicit = explicit
         func lastFree() -> Int? { steps.last?.freeKey != nil ? steps.count - 1 : nil }
@@ -253,15 +295,16 @@ public final class Brain {
             steps += made.map { var s = $0; s.part = part; s.said = said; return s }
             part += 1
         }
-        for seg in segments where !key(canon(tokenize(seg))).isEmpty {   // skip "um,"
-            let bare = seg.range(of: "^and\\s+", options: [.regularExpression, .caseInsensitive]).map { String(seg[$0.upperBound...]) }
+        for seg in segments(text) {
+            let said = key(canon(tokenize(seg)))
+            if said.isEmpty { continue }   // "um,"
             if let s = planSegment(seg, app: &app, explicit: &explicit, depth: depth)
-                ?? bare.flatMap({ planSegment($0, app: &app, explicit: &explicit, depth: depth) }) {
+                ?? Self.groups(Self.leadingAnd, seg).flatMap({ planSegment($0[0], app: &app, explicit: &explicit, depth: depth) }) {
                 add(s, said: seg)
                 freeIndex = lastFree()
                 continue
             }
-            if seg.range(of: "\\band\\b", options: [.regularExpression, .caseInsensitive]) != nil {
+            if Self.groups(Self.anyAnd, seg) != nil {
                 let parts = seg.components(separatedBy: " and ").map { $0.trimmingCharacters(in: .whitespaces) }
                 var tmpApp = app, tmpExplicit = explicit, sub: [[Step]] = [], ok = !parts.contains("")
                 for p in parts where ok { if let s = planSegment(p, app: &tmpApp, explicit: &tmpExplicit, depth: depth) { sub.append(s) } else { ok = false } }
@@ -282,8 +325,7 @@ public final class Brain {
                 steps[i] = merged
                 continue
             }
-            let said = key(canon(tokenize(seg)))   // rule 8
-            if menus, let a = app, let path = menuItems?(a).first(where: { normalize($0.last ?? "") == said }) {
+            if readMenus, let a = app, let path = menuItems?(a).first(where: { normalize($0.last ?? "") == said }) {   // rule 8
                 add([Step(id: "menu", say: path.joined(separator: " › "), actions: [.menu(a, path)])], said: seg)
                 freeIndex = nil
                 continue
@@ -296,9 +338,9 @@ public final class Brain {
     private func planSegment(_ seg: String, app: inout String?, explicit: inout Bool, depth: Int) -> [Step]? {
         let toks = canon(tokenize(seg))
         // a. macro
-        if depth < 3, let macro = config.macros.first(where: { key(canon(tokenize($0.key))) == key(toks) }) {
+        if depth < 3, let lines = macros[key(toks)] {
             var out: [Step] = []
-            for line in macro.value {
+            for line in lines {
                 guard case .success(let s) = planChain(line, app: app, explicit: explicit, depth: depth + 1) else { return nil }
                 for step in s { if let a = contextApp(after: step) { app = a; explicit = true } }
                 out += s
@@ -317,7 +359,7 @@ public final class Brain {
         // c. "... in chrome"
         let words = seg.split(separator: " ").map(String.init)
         if let i = words.lastIndex(where: { ["in", "on"].contains($0.lowercased()) }), i > 0, i < words.count - 1,
-           let target = resolveApp(words[(i + 1)...].joined(separator: " "), fuzzy: typos),
+           let target = resolveApp(words[(i + 1)...].joined(separator: " "), fuzzy: allowTypos),
            let step = match(canon(tokenize(words[..<i].joined(separator: " "))), app: target, fuzzy: false, accept: { self.stays($0, in: target) }) {
             return done(inApp(step, target))
         }
@@ -336,7 +378,7 @@ public final class Brain {
             }
         }
         // e. exact, allowing typos in app names
-        if typos, let step = match(toks, app: app, fuzzy: true) { return done(step) }
+        if allowTypos, let step = match(toks, app: app, fuzzy: true) { return done(step) }
         return nil
     }
 
@@ -380,38 +422,39 @@ public final class Brain {
     // MARK: matching
 
     private func match(_ toks: [Tok], app: String?, fuzzy: Bool, accept: (Step) -> Bool = { _ in true }) -> Step? {
-        let scoped = compiled.lazy.filter { $0.cmd.app != nil && $0.cmd.app == app }
-        let global = compiled.lazy.filter { $0.cmd.app == nil }
-        for c in [Array(scoped), Array(global)].joined() {
-            if let slots = bind(c.pattern, toks, fuzzy: fuzzy && c.cmd.action.type != "quitApp") {
-                let step = makeStep(c.cmd, slots: slots)
+        for list in [app.flatMap { scoped[$0] } ?? [], global] {
+            for p in list {
+                guard let slots = bind(p.pattern, toks, fuzzy: fuzzy && p.cmd.action.type != "quitApp") else { continue }
+                let step = makeStep(p.cmd, slots: slots)
                 if accept(step) { return step }
             }
         }
         return nil
     }
 
-    private func isFree(_ slot: String) -> Bool { !Brain.builtinSlots.contains(slot) && slotValues[slot] == nil }
+    private static let builtinSlots: Set<String> = ["app", "site", "n", "url"]
+    private func isFree(_ slot: String) -> Bool { !Self.builtinSlots.contains(slot) && slotValues[slot] == nil }
 
     /// Slot values if the pattern matches the whole token list, else nil.
     private func bind(_ pattern: [Tok], _ toks: [Tok], fuzzy: Bool) -> [String: String]? {
+        func skipFillers(_ ti: Int) -> Int { toks[ti...].firstIndex { !$0.filler } ?? toks.count }
+        /// Can the pattern go on from token `ti`? A command word has to be right there; at the pattern's end, nothing may be left.
+        /// Asked before anything is worked out for a slot, which is what keeps a plan fast.
+        func fits(_ pi: Int, _ ti: Int) -> Bool {
+            if pi == pattern.count { return skipFillers(ti) == toks.count }
+            if pattern[pi].slot != nil { return true }
+            let next = skipFillers(ti)
+            return next < toks.count && toks[next].norm == pattern[pi].norm
+        }
         func go(_ pi: Int, _ ti: Int, _ acc: [String: String]) -> [String: String]? {
-            var ti = ti
-            if pi == pattern.count {
-                while ti < toks.count, toks[ti].filler { ti += 1 }
-                return ti == toks.count ? acc : nil
-            }
-            let p = pattern[pi]
-            if !p.isSlot {
-                while ti < toks.count, toks[ti].filler { ti += 1 }
-                guard ti < toks.count, toks[ti].norm == p.norm else { return nil }
-                return go(pi + 1, ti + 1, acc)
-            }
-            let name = String(p.norm.dropFirst().dropLast())
-            if !isFree(name) { while ti < toks.count, toks[ti].filler { ti += 1 } }   // "open the youtube"
-            for end in stride(from: toks.count, to: ti, by: -1) {   // longest span first
-                if isFree(name), !toks[ti..<end].contains(where: { !$0.filler }) { continue }   // "search this": no text, only a filler
-                let raw = toks[ti..<end].map(\.raw).filter { !$0.isEmpty }.joined(separator: " ").trimmingCharacters(in: .whitespaces)
+            guard fits(pi, ti) else { return nil }
+            if pi == pattern.count { return acc }
+            guard let name = pattern[pi].slot else { return go(pi + 1, skipFillers(ti) + 1, acc) }
+            let free = isFree(name)
+            let from = free ? ti : skipFillers(ti)   // "open the youtube"
+            for end in stride(from: toks.count, to: from, by: -1) where fits(pi + 1, end) {   // longest span first
+                if free, toks[from..<end].allSatisfy(\.filler) { continue }   // "search this": no text, only a filler
+                let raw = toks[from..<end].map(\.raw).filter { !$0.isEmpty }.joined(separator: " ").trimmingCharacters(in: .whitespaces)
                 guard !raw.isEmpty, let value = resolveSlot(name, raw, fuzzy: fuzzy) else { continue }
                 var next = acc; next[name] = value
                 if let r = go(pi + 1, end, next) { return r }
@@ -424,29 +467,27 @@ public final class Brain {
     private func resolveSlot(_ name: String, _ raw: String, fuzzy: Bool) -> String? {
         switch name {
         case "app": return resolveApp(raw, fuzzy: fuzzy)
-        case "site": return config.sites?.keys.first { compact($0) == compact(raw) }
+        case "site": return sites[compact(raw)]
         case "n": return number(raw)
         case "url":
             let r = raw.trimmingCharacters(in: CharacterSet(charactersIn: ".,"))
-            return r.range(of: "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+(/\\S*)?$", options: .regularExpression) != nil ? r : nil
+            return Self.groups(Self.address, r) != nil ? r : nil
         default:
-            if let values = slotValues[name] { return resolveNamed(raw, values, fuzzy: fuzzy) }
+            if let values = named[name] { return resolveNamed(raw, values, fuzzy: fuzzy) }
             // free text mustn't swallow a trailing "in chrome" / "on youtube" (rule 6b)
-            if !fuzzy, let r = raw.range(of: "\\s(in|on)\\s+(.+)$", options: [.regularExpression, .caseInsensitive]) {
-                let tail = raw[r].split(separator: " ").dropFirst().joined(separator: " ")
-                if resolveApp(tail, fuzzy: false) != nil || resolveSlot("site", tail, fuzzy: false) != nil { return nil }
-            }
+            if !fuzzy, let tail = Self.groups(Self.inOrOn, raw)?[0],
+               resolveApp(tail, fuzzy: false) != nil || sites[compact(tail)] != nil { return nil }
             return raw
         }
     }
 
+    private static let numbers = ["one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+                                  "first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6, "seventh": 7, "eighth": 8, "ninth": 9,
+                                  "1st": 1, "2nd": 2, "3rd": 3, "4th": 4, "5th": 5, "6th": 6, "7th": 7, "8th": 8, "9th": 9, "last": 9]
     private func number(_ raw: String) -> String? {
-        let words = ["one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
-                     "first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6, "seventh": 7, "eighth": 8, "ninth": 9,
-                     "1st": 1, "2nd": 2, "3rd": 3, "4th": 4, "5th": 5, "6th": 6, "7th": 7, "8th": 8, "9th": 9, "last": 9]
         let w = raw.lowercased().trimmingCharacters(in: .punctuationCharacters)
         if let n = Int(w), (1...9).contains(n) { return String(n) }
-        return words[w].map(String.init)
+        return Self.numbers[w].map(String.init)
     }
 
     /// Badge numbers for click: "12", "twelve", "twenty one", "a hundred and five" (normalised text).
@@ -467,14 +508,14 @@ public final class Brain {
     }
 
     /// Exact (earlier entries win), then unique prefix, then (fuzzy pass) 1–2 typos.
-    private func resolveNamed(_ raw: String, _ values: [(key: String, value: String)], fuzzy: Bool) -> String? {
+    private func resolveNamed(_ raw: String, _ values: [(name: String, value: String)], fuzzy: Bool) -> String? {
         let s = compact(raw)
         guard !s.isEmpty else { return nil }
-        if let hit = values.first(where: { compact($0.key) == s }) { return hit.value }
-        let prefixed = Set(values.filter { compact($0.key).hasPrefix(s) }.map(\.value))
+        if let hit = values.first(where: { $0.name == s }) { return hit.value }
+        let prefixed = Set(values.filter { $0.name.hasPrefix(s) }.map(\.value))
         if prefixed.count == 1, s.count >= 3 { return prefixed.first }
         guard fuzzy else { return nil }
-        let close = values.filter { levenshtein(compact($0.key), s) <= (s.count >= 8 ? 2 : 1) }
+        let close = values.filter { typos($0.name, s) != nil }
         return Set(close.map(\.value)).count == 1 ? close[0].value : nil
     }
 
@@ -551,9 +592,9 @@ public final class Brain {
     private func suggest(_ segment: String, app: String?) -> String? {
         let said = Set(canon(tokenize(segment)).filter { !$0.filler }.map(\.norm))
         var best: (phrase: String, score: Int)?
-        for c in compiled where c.cmd.app == nil || c.cmd.app == app {
-            let score = c.pattern.filter { !$0.isSlot && said.contains($0.norm) }.count
-            if score > (best?.score ?? 0) { best = (c.cmd.phrases.first ?? "", score) }
+        for p in phrases where p.cmd.app == nil || p.cmd.app == app {
+            let score = p.words.reduce(0) { said.contains($1) ? $0 + 1 : $0 }
+            if score > (best?.score ?? 0) { best = (p.cmd.phrases.first ?? "", score) }
         }
         return best?.phrase
     }
@@ -563,35 +604,32 @@ public final class Brain {
     /// Alias → exact installed name → (fuzzy only) unique prefix → closest name within 1–2 typos.
     public func resolveApp(_ spoken: String, fuzzy: Bool) -> String? {
         let s = compact(spoken)
-        let cacheKey = (fuzzy ? "~" : "=") + s
-        if let hit = appCache[cacheKey] { return hit }
-        var result: String?
-        if s.isEmpty { result = nil }
-        else if let a = config.apps.first(where: { compact($0.key) == s }) { result = a.value }
-        else if let a = installedApps.first(where: { compact($0) == s }) { result = a }
-        else if let a = appAliases.first(where: { compact($0.key) == s }) { result = a.value }
-        else if let a = config.apps.values.first(where: { compact($0) == s }) { result = a }
-        else if fuzzy, s.count >= 3 {
-            let names = installedApps.map { ($0, $0) } + appAliases.map { ($0.key, $0.value) }
-            let prefixed = Set(names.filter { compact($0.0).hasPrefix(s) }.map(\.1))
-            if prefixed.count == 1 { result = prefixed.first } else {
-                let maxDist = s.count >= 8 ? 2 : 1
-                let scored = (names + config.apps.map { ($0.key, $0.value) }).map { ($0.1, levenshtein(compact($0.0), s)) }.filter { $0.1 <= maxDist }
-                if let best = scored.min(by: { $0.1 < $1.1 }), Set(scored.filter({ $0.1 == best.1 }).map(\.0)).count == 1 { result = best.0 }
-            }
+        if let exact = apps[s] { return exact }
+        guard fuzzy, s.count >= 3 else { return nil }
+        if let known = typoCache[s] { return known }
+        let prefixed = Set(appNames.filter { $0.name.hasPrefix(s) }.map(\.app))
+        var result = prefixed.count == 1 ? prefixed.first : nil
+        if result == nil {
+            let near = (appNames + appAliasNames).compactMap { n in typos(n.name, s).map { (app: n.app, typos: $0) } }
+            let fewest = near.map(\.typos).min()
+            let closest = Set(near.filter { $0.typos == fewest }.map(\.app))
+            if closest.count == 1 { result = closest.first }
         }
-        appCache[cacheKey] = result
+        typoCache[s] = result
         return result
     }
 
     // MARK: text
 
-    struct Tok { var norm: String; var raw: String; var filler = false; var isSlot: Bool { norm.hasPrefix("{") } }
+    /// A word: as matched, and as spoken. `slot`: the name in "{name}", nil for a real word.
+    struct Tok { var norm: String; var raw: String; var filler = false; var slot: String? = nil }
+
+    private static let edges = CharacterSet(charactersIn: ".,;:!?\"“”'()")
 
     func tokenize(_ s: String) -> [Tok] {
         s.split(whereSeparator: { $0.isWhitespace }).compactMap { word -> Tok? in
-            let raw = String(word).trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?\"“”'()"))
-            if raw.hasPrefix("{") { return Tok(norm: raw.lowercased(), raw: raw) }
+            let raw = word.trimmingCharacters(in: Self.edges)
+            if raw.hasPrefix("{") { return Tok(norm: raw.lowercased(), raw: raw, slot: String(raw.lowercased().dropFirst().dropLast())) }
             let norm = raw.lowercased().filter { $0.isLetter || $0.isNumber || $0 == "`" }
             return norm.isEmpty ? nil : Tok(norm: norm, raw: raw)
         }
@@ -601,21 +639,20 @@ public final class Brain {
     func canon(_ toks: [Tok]) -> [Tok] {
         var out: [Tok] = []
         var i = 0
-        outer: while i < toks.count {
-            if !toks[i].isSlot {
-                for (from, to) in synonyms where i + from.count <= toks.count && toks[i..<i + from.count].map(\.norm) == from {
-                    let raw = toks[i..<i + from.count].map(\.raw).joined(separator: " ")
-                    out += to.enumerated().map { Tok(norm: $0.element, raw: $0.offset == 0 ? raw : "") }
-                    i += from.count
-                    continue outer
-                }
-                for f in fillers where i + f.count <= toks.count && toks[i..<i + f.count].map(\.norm) == f {
-                    out += toks[i..<i + f.count].map { var t = $0; t.filler = true; return t }
-                    i += f.count
-                    continue outer
-                }
+        func next(are words: [String]) -> Bool { i + words.count <= toks.count && words.indices.allSatisfy { toks[i + $0].norm == words[$0] } }
+        while i < toks.count {
+            let t = toks[i]
+            if t.slot == nil, let synonym = synonyms[t.norm]?.first(where: { next(are: $0.from) }) {
+                let raw = toks[i..<i + synonym.from.count].map(\.raw).joined(separator: " ")
+                out += synonym.to.enumerated().map { Tok(norm: $0.element, raw: $0.offset == 0 ? raw : "") }
+                i += synonym.from.count
+            } else if t.slot == nil, let filler = fillers[t.norm]?.first(where: next(are:)) {
+                out += toks[i..<i + filler.count].map { var t = $0; t.filler = true; return t }
+                i += filler.count
+            } else {
+                out.append(t)
+                i += 1
             }
-            out.append(toks[i]); i += 1
         }
         return out
     }
@@ -624,6 +661,14 @@ public final class Brain {
     /// Rule 3 for any text: "Export as PDF…" → "export as pdf".
     public func normalize(_ s: String) -> String { key(canon(tokenize(s.replacingOccurrences(of: "&", with: " and ")))) }
     func compact(_ s: String) -> String { s.lowercased().filter { $0.isLetter || $0.isNumber } }
+}
+
+/// How many typos `said` is away from `name`: nil if more than allowed (1, or 2 from 8 letters on).
+private func typos(_ name: String, _ said: String) -> Int? {
+    let most = said.count >= 8 ? 2 : 1
+    guard abs(name.count - said.count) <= most else { return nil }   // most names stop here
+    let n = levenshtein(name, said)
+    return n <= most ? n : nil
 }
 
 func levenshtein(_ a: String, _ b: String) -> Int {
