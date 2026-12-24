@@ -286,7 +286,7 @@
     align-items: center;
     gap: 6px 8px;
     min-height: 34px;
-    margin-top: 0.5rem;
+    margin-top: calc(var(--say) * 0.1 + 0.3rem); /* clear of the g's and y's above */
     font-size: clamp(1rem, 0.9rem + 0.35vw, 1.1875rem);
     line-height: 1.2;
     letter-spacing: 0;

@@ -123,7 +123,7 @@ export function Talk({
 
   return (
     <div>
-      <div className={roomy ? 'md:min-h-[calc(2.6*5.8cqw+76px)]' : ''}>
+      <div className={roomy ? 'min-h-[21.5rem] md:min-h-[calc(2.6*5.8cqw+76px)]' : ''}>
         {told ? (
           <Sentence said={told} lead={lead} tight={tight} />
         ) : mic.on ? (
