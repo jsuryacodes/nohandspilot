@@ -65,7 +65,8 @@ function hand(a: Action): Hand | undefined {
       return does('goes back to the last app');
     case 'openURL': {
       if (a.url.includes('{selection}')) return does('looks up the selected text');
-      if (a.url.startsWith('x-apple.systempreferences:')) return does('opens System Settings there');
+      if (a.url.startsWith('x-apple.systempreferences:'))
+        return does('opens System Settings there');
       const host = /^[a-z]+:\/\/([^/?#]+)/i.exec(a.url)?.[1];
       return does(`opens ${host ? host.replace(/^www\./, '') : a.url}`);
     }
@@ -126,7 +127,8 @@ export function keycaps(keys: string): string[] {
     .split('+')
     .filter(Boolean)
     .map((k) => NAMES[k] ?? k);
-  return [...ORDER.filter((k) => parts.includes(k)), ...parts.filter((k) => !ORDER.includes(k))].map(
-    (k) => GLYPHS[k] ?? k.toUpperCase(),
-  );
+  return [
+    ...ORDER.filter((k) => parts.includes(k)),
+    ...parts.filter((k) => !ORDER.includes(k)),
+  ].map((k) => GLYPHS[k] ?? k.toUpperCase());
 }

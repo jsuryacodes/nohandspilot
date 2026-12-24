@@ -2,8 +2,10 @@
 //   swift run -c release Bench ~/Library/Application\ Support/Pilot/usage.jsonl
 // Without a log it uses commands/cases.json, so anyone can run it. Prints counts and times, never a sentence.
 //
-// Every round starts a fresh Brain and plays the whole list in order, because that's how Pilot is used: an app name costs
-// more the first time it's said than the next. A sentence's time is its median over the rounds.
+// "replay": every round starts a fresh Brain and plays the whole list in order, because an app name costs more the first
+// time it's said than the next. A sentence's time is its median over the rounds.
+// "after a pause": the same sentences one at a time, 0.3 s apart. That's closer to real use: by the time you speak, the
+// processor has slowed down and its caches are cold.
 import Foundation
 import PilotBrain
 
@@ -16,12 +18,15 @@ func json(_ data: Data) -> [String: Any]? { try? JSONSerialization.jsonObject(wi
 /// The sentences, and whether each one ran: as logged, or as the test case expects.
 func load() throws -> [(text: String, ran: Bool)] {
     if let log {
+        guard FileManager.default.fileExists(atPath: log.path) else { print("No log at \(log.path)"); exit(1) }
         return try String(contentsOf: log, encoding: .utf8).split(separator: "\n").compactMap { line in
             json(Data(line.utf8)).flatMap { o in (o["text"] as? String).map { ($0, o["ok"] as? Bool == true) } }
         }
     }
-    let cases = json(try Data(contentsOf: repo.appendingPathComponent("commands/cases.json")))?["cases"] as? [[String: Any]] ?? []
-    return cases.compactMap { c in (c["text"] as? String).map { ($0, c["actions"] is [Any]) } }
+    let groups = json(try Data(contentsOf: repo.appendingPathComponent("commands/cases.json")))?["groups"] as? [[String: Any]] ?? []
+    return groups.flatMap { $0["cases"] as? [[String: Any]] ?? [] }.compactMap { c in
+        c["actions"].map { (c["text"] as? String ?? "", $0 is [Any]) }
+    }
 }
 
 /// This Mac's apps, by file name, from the folders Pilot looks in.
@@ -40,27 +45,47 @@ func machine() -> String {
 
 let said = try load(), apps = installedApps()
 let commands = try Data(contentsOf: repo.appendingPathComponent("commands/commands.json"))
-var times = said.map { _ in [Double]() }
-for round in 0...rounds {   // round 0 warms up and isn't counted
+
+func freshBrain() throws -> Brain {
     let brain = try Brain(json: commands, installedApps: apps, slotValues: [
         "folder": ["downloads", "documents", "desktop", "home", "applications"].map { ($0, "/" + $0) }, "profile": [("Personal", "Default"), ("Work", "Profile 1")],
     ])
-    _ = brain.plan("open chrome, new tab", frontmostApp: nil, requireTrigger: false)
-    for (i, s) in said.enumerated() {
-        let start = DispatchTime.now().uptimeNanoseconds
-        _ = brain.plan(s.text, frontmostApp: "Google Chrome", requireTrigger: false)
-        if round > 0 { times[i].append(Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6) }
-    }
+    _ = ms(brain, "open chrome, new tab")
+    return brain
 }
 
-func row(_ name: String, _ which: (Bool) -> Bool) {
-    let t = zip(said, times).filter { which($0.0.ran) }.map { $0.1.sorted()[rounds / 2] }.sorted()
-    guard !t.isEmpty else { return }
-    let at = [0.5, 0.9, 0.95, 0.99, 1].map { p in String(format: "%9.3f", t[max(0, Int((p * Double(t.count)).rounded(.up)) - 1)]) }   // nearest rank: a time that happened
-    print(name.padding(toLength: 10, withPad: " ", startingAt: 0) + String(format: "%7d", t.count) + at.joined())
+func ms(_ brain: Brain, _ text: String) -> Double {
+    let start = DispatchTime.now().uptimeNanoseconds
+    _ = brain.plan(text, frontmostApp: "Google Chrome", requireTrigger: false)
+    return Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6
 }
-print("\(machine()), \(apps.count) apps, \(said.count) sentences from \(log?.lastPathComponent ?? "cases.json"), \(rounds) rounds\n")
-print("ms          count   median      p90      p95      p99      max")
-row("ran") { $0 }
-row("didn't") { !$0 }
-row("all") { _ in true }
+
+/// Nearest rank: every number printed is a time that happened.
+func row(_ name: String, _ times: [Double]) {
+    guard !times.isEmpty else { return }
+    let t = times.sorted()
+    let at = [0.5, 0.9, 0.95, 0.99, 1].map { p in String(format: "%9.3f", t[max(0, Int((p * Double(t.count)).rounded(.up)) - 1)]) }
+    print(name.padding(toLength: 15, withPad: " ", startingAt: 0) + String(format: "%6d", t.count) + at.joined())
+}
+
+print("\(machine()), \(apps.count) apps, \(said.count) sentences from \(log?.lastPathComponent ?? "cases.json")\n")
+print("replay (ms)     count   median      p90      p95      p99      max")
+var times = said.map { _ in [Double]() }
+for round in 0...rounds {   // round 0 warms up and isn't counted
+    let brain = try freshBrain()
+    for (i, s) in said.enumerated() {
+        let t = ms(brain, s.text)
+        if round > 0 { times[i].append(t) }
+    }
+}
+let medians = zip(said, times).map { (ran: $0.0.ran, ms: $0.1.sorted()[rounds / 2]) }
+row("ran", medians.filter(\.ran).map(\.ms))
+row("didn't", medians.filter { !$0.ran }.map(\.ms))
+row("all", medians.map(\.ms))
+
+let brain = try freshBrain(), ran = said.filter(\.ran)
+said.forEach { _ = ms(brain, $0.text) }   // it has been running for a while
+row("after a pause", stride(from: 0, to: ran.count, by: max(1, ran.count / 30)).map { i in
+    usleep(300_000)
+    return ms(brain, ran[i].text)
+})
