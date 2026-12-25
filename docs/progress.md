@@ -2,7 +2,7 @@
 
 Newest first. Each entry matches a commit on `main`.
 
-## 25 Dec: The redesign, finished on `redesign-v2` (not pushed)
+## 25 Dec: The redesign, released as Pilot 2.0
 - **Mac app 2.0**, every screen: the readback hangs from the notch (listening, writing, doing, done, missed, failed), a
   command bar that shows what a sentence would do as you type, numbers, the menu, a phrasebook, Settings and a first-run
   guide. main.swift is split up, logs rotate, and `Pilot --render` draws every state.
@@ -14,8 +14,8 @@ Newest first. Each entry matches a commit on `main`.
 - **Not tried with a real voice yet:** the wake word, Wispr's pastes and clicking, in the new app. docs/testing.md has the list.
 - Before and after: docs/design/before, docs/design/after.
 
-## 25 Dec: Redesign started (branch `redesign-v2`, not pushed)
-- The live version (a553a03) is tagged `v1-hackathon-winner`, on this Mac only.
+## 25 Dec: Redesign started (branch `redesign-v2`)
+- The live version (a553a03) is tagged `v1-hackathon-winner`.
 - Three visual directions written down, "Out loud" chosen: docs/design/directions.md, system.md, two sketches,
   and screenshots of the old site in docs/design/before.
 - The Brain now says which words it used and which part of the sentence made each step (Readback, in Swift and
