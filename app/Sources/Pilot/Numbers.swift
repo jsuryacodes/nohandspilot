@@ -9,6 +9,7 @@ private func overlay(_ frame: NSRect, _ view: NSView) -> NSPanel {
     panel.backgroundColor = .clear
     panel.hasShadow = false
     panel.ignoresMouseEvents = true
+    panel.animationBehavior = .none
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
     panel.contentView = view
     panel.orderFrontRegardless()

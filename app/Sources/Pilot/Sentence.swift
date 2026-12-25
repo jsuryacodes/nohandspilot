@@ -31,6 +31,13 @@ struct Sentence: Equatable {
     /// The step being done now, if any.
     var current: Int? { if case .doing(let s) = outcome, s >= 0 { return s } else { return nil } }
     var isDone: Bool { if case .done = outcome { return true } else { return false } }
+    /// Missed or failed: over to you.
+    var needsYou: Bool { switch outcome { case .missed, .failed: return true; default: return false } }
+    /// Was word `w` of `part` of any use? Not if the matcher skipped it, and not if nothing ran because of another part.
+    func isLoud(_ w: Readback.Word, in part: Int) -> Bool {
+        if case .missed = outcome, !parts[part].missed { return false }
+        return w.used
+    }
 
     func state(of part: Int) -> PartState {
         let p = parts[part]

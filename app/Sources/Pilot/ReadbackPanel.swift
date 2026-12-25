@@ -1,6 +1,6 @@
 // The readback on screen: hangs from the top edge of the screen you're working on, out of the notch where there is one.
-// It never takes focus or clicks. Every call here can come from any thread and returns at once, so showing what Pilot
-// does never holds up doing it.
+// It never takes focus or clicks. The static calls can come from any thread and return at once, so showing what Pilot
+// does never holds up doing it. They're also the only way in, so the panel is only ever made and touched on the main thread.
 import AppKit
 import SwiftUI
 
@@ -28,8 +28,9 @@ final class ReadbackModel: ObservableObject {
 }
 
 final class ReadbackPanel {
-    static let shared = ReadbackPanel()
-    let model = ReadbackModel()
+    private static let shared = ReadbackPanel()
+    static var model: ReadbackModel { shared.state }   // main thread
+    private let state = ReadbackModel()
     private let panel: NSPanel
     private var hideWork: DispatchWorkItem?
     static let height: CGFloat = 560   // room to grow; the empty part is clear and lets clicks through
@@ -41,58 +42,56 @@ final class ReadbackPanel {
         panel.backgroundColor = .clear
         panel.hasShadow = false   // drawn by the view, so it follows the shape while it moves
         panel.ignoresMouseEvents = true
+        panel.animationBehavior = .none   // it rolls out by itself; without this macOS also zooms it
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        panel.contentView = NSHostingView(rootView: ReadbackView(model: model))
+        panel.contentView = NSHostingView(rootView: ReadbackView(model: state))
     }
 
     /// Draws once off screen at launch, so the first command doesn't pay for loading the typeface and the views.
-    func warmUp() { place(); panel.contentView?.layoutSubtreeIfNeeded() }
+    static func warmUp() { shared.place(); shared.panel.contentView?.layoutSubtreeIfNeeded() }
 
     // MARK: what it shows
 
     /// Wispr's microphone is on: say it now.
-    func listening(dictating: Bool, ideas: [String]) {
-        onMain { [self] in
+    static func listening(dictating: Bool, ideas: [String]) {
+        onMain {
             model.ideas = ideas
-            present(.listening(dictating: dictating), for: dictating ? 125 : 20)   // it ends long before; this is only a stop
+            shared.present(.listening(dictating: dictating), for: dictating ? 125 : 20)   // it ends long before; this is only a stop
         }
     }
 
     /// You went quiet: Wispr Flow is writing down what you said.
-    func writing() { onMain { [self] in if model.shown { present(.writing, for: 3.5) } } }
+    static func writing() { onMain { if model.shown { shared.present(.writing, for: 3.5) } } }
 
     /// `inPlace`: the command bar just showed the same words in the same spot, so nothing rolls out.
-    func show(_ s: Sentence, inPlace: Bool = false) {
-        onMain { [self] in
+    static func show(_ s: Sentence, inPlace: Bool = false) {
+        onMain {
             model.sentence = s
-            var seconds = 30.0   // `finish` sets the real time
-            if case .missed = s.outcome { seconds = 5; ended(s) }
-            present(.sentence, for: seconds, inPlace: inPlace)
+            if s.needsYou { shared.ended(s) }
+            shared.present(.sentence, for: s.needsYou ? 5 : 30, inPlace: inPlace)   // `finish` sets the real time
         }
     }
 
     /// How far sentence `id` is. Ignored once another one is on screen.
-    func doing(_ step: Int, _ id: UUID) { change(id) { $0.outcome = .doing(step: step) } }
-    func did(_ step: Int, note: String, _ id: UUID) { change(id) { $0.notes[step] = note } }
-    private func change(_ id: UUID, _ edit: @escaping (inout Sentence) -> Void) {
-        onMain { [self] in if model.sentence?.id == id { edit(&model.sentence!) } }
+    static func doing(_ step: Int, _ id: UUID) { change(id) { $0.outcome = .doing(step: step) } }
+    static func did(_ step: Int, note: String, _ id: UUID) { change(id) { $0.notes[step] = note } }
+    private static func change(_ id: UUID, _ edit: @escaping (inout Sentence) -> Void) {
+        onMain { if model.sentence?.id == id { edit(&model.sentence!) } }
     }
 
-    func finish(_ outcome: Sentence.Outcome, _ id: UUID) {
-        onMain { [self] in
+    static func finish(_ outcome: Sentence.Outcome, _ id: UUID) {
+        onMain {
             guard var s = model.sentence, s.id == id else { return }
             s.outcome = outcome
             s.asks = NumberOverlay.shared.isShown && s.notes[s.says.count - 1] != nil
             model.sentence = s
-            ended(s)
-            let seconds: Double
-            if case .failed = outcome { seconds = 4.5 } else { seconds = s.asks ? 4 : s.says.count > 1 ? 2.2 : 1.4 }
-            hide(after: seconds)
+            shared.ended(s)
+            shared.hide(after: s.needsYou ? 4.5 : s.asks ? 4 : s.says.count > 1 ? 2.2 : 1.4)
         }
     }
 
     /// Settings' "Show me": looks like a result, but nothing ran, so it isn't the last command.
-    func sampleDone(_ id: UUID) { change(id) { $0.outcome = .done(seconds: 0.6) }; hide(after: 1.8) }
+    static func sampleDone(_ id: UUID) { change(id) { $0.outcome = .done(seconds: 0.6) }; onMain { shared.hide(after: 1.8) } }
 
     /// Anything that isn't a command's own result. Gold when it needs you, mint when it worked.
     static func note(_ text: String, needsYou: Bool, seconds: Double = 2.5) {
@@ -102,7 +101,7 @@ final class ReadbackPanel {
         }
     }
 
-    func hide() { onMain { self.hide(after: 0) } }
+    static func hide() { onMain { shared.hide(after: 0) } }
 
     // MARK: showing and hiding (main thread)
 
@@ -110,8 +109,8 @@ final class ReadbackPanel {
         place()
         panel.orderFrontRegardless()
         withAnimation(inPlace || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .drop) {
-            model.phase = phase
-            model.shown = true
+            state.phase = phase
+            state.shown = true
         }
         hide(after: seconds)
     }
@@ -123,9 +122,9 @@ final class ReadbackPanel {
         let frame = NSRect(x: f.minX, y: f.maxY - Self.height, width: f.width, height: Self.height)
         if panel.frame != frame { panel.setFrame(frame, display: false) }
         let inset = Self.inset(screen)
-        if model.inset != inset { model.inset = inset }
+        if state.inset != inset { state.inset = inset }
         let width = Self.width(screen)
-        if model.maxWidth != width { model.maxWidth = width }
+        if state.maxWidth != width { state.maxWidth = width }
     }
 
     static func inset(_ screen: NSScreen) -> CGFloat { max(screen.safeAreaInsets.top, NSStatusBar.system.thickness) }
@@ -134,8 +133,8 @@ final class ReadbackPanel {
     private func hide(after seconds: Double) {
         hideWork?.cancel()
         let work = DispatchWorkItem { [self] in
-            withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .easeIn(duration: 0.2)) { model.shown = false }
-            let gone = DispatchWorkItem { [self] in if !model.shown { panel.orderOut(nil) } }
+            withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .easeIn(duration: 0.2)) { state.shown = false }
+            let gone = DispatchWorkItem { [self] in if !state.shown { panel.orderOut(nil) } }
             hideWork = gone
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: gone)
         }
@@ -144,7 +143,7 @@ final class ReadbackPanel {
     }
 
     private func ended(_ s: Sentence) {
-        model.last = s
+        state.last = s
         Self.announce(s.spoken)
     }
 

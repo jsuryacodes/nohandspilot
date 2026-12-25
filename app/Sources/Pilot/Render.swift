@@ -76,7 +76,7 @@ enum Render {
             let model = CommandBar.Model(), field = NSTextField()
             CommandBar.style(field)
             field.stringValue = text
-            if Voice.width(text, Voice.loud(CommandBar.type)) >= CommandBar.width - 70 { field.font = Voice.loud(27) }
+            field.font = Voice.loud(CommandBar.size(for: text))
             model.preview = CommandBar.preview(text, app: "Google Chrome", brain: brain, ideas: pilot.ideas(for: "Google Chrome"))
             model.shown = true
             shot(folder, "bar-" + name, NSSize(width: 1512, height: 330)) { Desk(width: 1512) { BarView(model: model, field: field) { _ in } } }

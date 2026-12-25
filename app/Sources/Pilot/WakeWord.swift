@@ -36,7 +36,7 @@ final class WakeWord {
     /// How Apple's recognizer writes "Pilot". "Violet" came up twice on 70 of your recordings; "Pilots" / "Pilot's" too.
     private static let names: Set<String> = ["pilot", "pilots", "pilate", "pilates", "violet"]
 
-    static let needsPermission = "To hear its name, Pilot needs the Microphone and Speech Recognition. Turn both on in Settings"
+    static let needsPermission = "Turn on the Microphone and Speech Recognition for Pilot in Settings"
 
     private enum Mode { case listening, command, dictation }
     private var mode = Mode.listening

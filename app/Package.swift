@@ -10,5 +10,6 @@ let package = Package(
         .executableTarget(name: "BrainCheck", dependencies: ["PilotBrain"]),
         .executableTarget(name: "Bench", dependencies: ["PilotBrain"]),
         .testTarget(name: "PilotBrainTests", dependencies: ["PilotBrain"]),
+        .testTarget(name: "PilotTests", dependencies: ["Pilot", "PilotBrain"]),
     ]
 )

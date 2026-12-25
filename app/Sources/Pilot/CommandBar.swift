@@ -21,7 +21,9 @@ final class CommandBar: NSObject, NSTextFieldDelegate {
         override var canBecomeKey: Bool { true }
         override func cancelOperation(_ sender: Any?) { CommandBar.shared.close() }
     }
-    private let panel = Panel(contentRect: NSRect(x: 0, y: 0, width: 880, height: 300), styleMask: [.borderless], backing: .buffered, defer: false)
+    // Non-activating, so it can take the keyboard even when macOS won't let Pilot come forward (it can refuse, and a plain
+    // panel then stays hidden). When Pilot does come forward, as it nearly always does, nothing is different.
+    private let panel = Panel(contentRect: NSRect(x: 0, y: 0, width: 880, height: 300), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     let field = NSTextField()
     private var previousApp: NSRunningApplication?
     private var lastLength = 0
@@ -34,7 +36,12 @@ final class CommandBar: NSObject, NSTextFieldDelegate {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
+        panel.hidesOnDeactivate = false
+        panel.animationBehavior = .none
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
+            if self?.model.shown == true { self?.putAway(handBack: false) }   // you clicked somewhere else: focus is already there
+        }
         Self.style(field)
         field.delegate = self
         field.target = self
@@ -48,8 +55,8 @@ final class CommandBar: NSObject, NSTextFieldDelegate {
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
-        field.usesSingleLineMode = true
-        field.lineBreakMode = .byTruncatingHead
+        field.maximumNumberOfLines = 1   // not usesSingleLineMode: it draws this typeface 25 points too high
+        field.lineBreakMode = .byClipping
         field.cell?.isScrollable = true
         field.placeholderAttributedString = NSAttributedString(string: "Say or type a command", attributes: [
             .font: Voice.loud(type), .foregroundColor: NSColor.throat.withAlphaComponent(0.7), .kern: Voice.tracking(type)])
@@ -64,7 +71,7 @@ final class CommandBar: NSObject, NSTextFieldDelegate {
         field.stringValue = ""
         lastLength = 0
         recalled = 0
-        ReadbackPanel.shared.hide()
+        ReadbackPanel.hide()
         if let screen = NSScreen.main {
             model.inset = ReadbackPanel.inset(screen)
             panel.setFrameOrigin(NSPoint(x: screen.frame.midX - panel.frame.width / 2, y: screen.frame.maxY - panel.frame.height))
@@ -77,11 +84,13 @@ final class CommandBar: NSObject, NSTextFieldDelegate {
         withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .drop) { model.shown = true }
     }
 
-    func close() {
+    func close() { putAway(handBack: true) }
+
+    private func putAway(handBack: Bool) {
         autoSubmit?.cancel()
-        panel.orderOut(nil)
         model.shown = false
-        previousApp?.activate()
+        panel.orderOut(nil)
+        if handBack { previousApp?.activate() }
     }
 
     private func run(_ text: String) {
@@ -124,10 +133,15 @@ final class CommandBar: NSObject, NSTextFieldDelegate {
     /// What Return would do. Never reads other apps' menus: that waits for Return.
     private func preview() {
         let text = field.stringValue, app = appName(previousApp)
-        let size: CGFloat = Voice.width(text, Voice.loud(Self.type)) < Self.width - 70 ? Self.type : 27
+        let size = Self.size(for: text)
         if field.font?.pointSize != size { field.font = Voice.loud(size) }
         guard let pilot, let brain = pilot.brain else { return }
         model.preview = Self.preview(text, app: app, brain: brain, ideas: pilot.ideas(for: app))
+    }
+
+    /// Smaller once the sentence is wider than the field. (Typed text has no tracking, so this measures without it.)
+    static func size(for text: String) -> CGFloat {
+        (text as NSString).size(withAttributes: [.font: Voice.loud(type)]).width < width - 80 ? type : 27
     }
 
     static func preview(_ text: String, app: String?, brain: Brain, ideas: [String]) -> Model.Preview {
@@ -151,17 +165,15 @@ struct BarView: View {
     var body: some View {
         ZStack(alignment: .top) {
             Color.clear
-            if model.shown {
-                VStack(alignment: .leading, spacing: 8) {
-                    FieldHost(field: field).frame(height: 50)
-                    HStack(spacing: 8) { below }.frame(height: 32)
-                }
-                .foregroundColor(.throat)
-                .frame(width: CommandBar.width - 72, alignment: .leading)
-                .padding(.horizontal, 36).padding(.top, model.inset + 12).padding(.bottom, 24)
-                .background { TongueGround(color: .tongue, radius: 40, outlined: contrast == .increased) }
-                .transition(.move(edge: .top))
+            VStack(alignment: .leading, spacing: 8) {
+                FieldHost(field: field).frame(height: 50)
+                HStack(spacing: 8) { below }.frame(height: 32)
             }
+            .foregroundColor(.throat)
+            .frame(width: CommandBar.width - 72, alignment: .leading)
+            .padding(.horizontal, 36).padding(.top, model.inset + 6).padding(.bottom, 24)
+            .background { TongueGround(color: .tongue, radius: 40, outlined: contrast == .increased) }
+            .offset(y: model.shown ? 0 : -260)   // moved, never removed: the field has to be there to take the keyboard
         }
         .ignoresSafeArea()
     }

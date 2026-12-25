@@ -4,14 +4,17 @@
 #   app/build.sh                build, install, launch
 #   app/build.sh --no-launch    build and install
 #   app/build.sh --no-install   build app/build/Pilot.app and stop: the installed app isn't touched
+#   app/build.sh --zip          build app/build/Pilot-2.0.zip for a release: nothing in it points at this Mac
 #   app/build.sh --ad-hoc       sign without a certificate or keychain (CI). Permissions won't survive a rebuild
 set -euo pipefail
-LAUNCH=1 INSTALL=1 ADHOC=0
+LAUNCH=1 INSTALL=1 ADHOC=0 ZIP=0
+VERSION=2.0
 for arg in "$@"; do
   case "$arg" in
     --no-launch) LAUNCH=0 ;;
     --no-install) INSTALL=0 ;;
     --ad-hoc) ADHOC=1 ;;
+    --zip) ZIP=1 INSTALL=0 ;;
     *) echo "Unknown option $arg" >&2; exit 2 ;;
   esac
 done
@@ -66,6 +69,9 @@ swift build -c release --product BrainCheck
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/Pilot "$APP/Contents/MacOS/Pilot"
+# Built from a checkout, Pilot reads the checkout's commands.json. A release has only the copy inside the app.
+COMMANDS_KEY="<key>PilotCommandsPath</key><string>$REPO/commands/commands.json</string>"
+if [ $ZIP = 1 ]; then COMMANDS_KEY=""; strip -S -x "$APP/Contents/MacOS/Pilot"; fi
 cp "$REPO/commands/commands.json" "$APP/Contents/Resources/commands.json"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/"   # from web: npm run app-icon
 cp Resources/Fonts/Commissioner.ttf "$APP/Contents/Resources/"
@@ -82,12 +88,12 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleIconName</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>2.0</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$(date +%Y%m%d%H%M)</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
-  <key>PilotCommandsPath</key><string>$REPO/commands/commands.json</string>
+  $COMMANDS_KEY
   <key>NSAppleEventsUsageDescription</key><string>Pilot plays the song you ask for from your Music library ("Pilot, play Florida on Apple Music").</string>
   <key>NSMicrophoneUsageDescription</key><string>Pilot listens for the word "Pilot" so it can start Wispr Flow without a key, only while you switch it on.</string>
   <key>NSSpeechRecognitionUsageDescription</key><string>Pilot recognises the word "Pilot" on this Mac, offline, to start Wispr Flow.</string>
@@ -98,6 +104,13 @@ if [ $ADHOC = 1 ]; then
   codesign --force --sign - --identifier dev.jsurya.pilot "$APP"
 else
   codesign --force --sign "$IDENTITY" --keychain "$KEYCHAIN" --identifier dev.jsurya.pilot "$APP"
+fi
+if [ $ZIP = 1 ]; then
+  if grep -rqF "$HOME" "$APP"; then echo "The app contains a path from this Mac:"; grep -rlF "$HOME" "$APP"; exit 1; fi
+  rm -f "build/Pilot-$VERSION.zip"
+  ditto -c -k --keepParent "$APP" "build/Pilot-$VERSION.zip"
+  echo "Built $PWD/build/Pilot-$VERSION.zip"
+  exit 0
 fi
 if [ $INSTALL = 0 ]; then echo "Built $PWD/$APP"; exit 0; fi
 

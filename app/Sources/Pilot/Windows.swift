@@ -11,7 +11,7 @@ enum Windows {
         show("phrasebook", "What can I say?", NSSize(width: 920, height: 660), Phrasebook(book: PhraseList(pilot, front: front), place: place))
     }
     static func settings(_ app: AppDelegate) {
-        show("settings", "Settings", NSSize(width: 780, height: 680), SettingsView(app: app, health: HealthWatch(), readback: ReadbackPanel.shared.model))
+        show("settings", "Settings", NSSize(width: 780, height: 680), SettingsView(app: app, health: HealthWatch(), readback: ReadbackPanel.model))
     }
     static func onboarding(_ app: AppDelegate) {
         show("onboarding", "Set up Pilot", NSSize(width: 860, height: 580), Onboarding(guide: Guide(app)), resizable: false)?.level = .floating   // Finder comes forward in the middle of it
@@ -38,6 +38,7 @@ enum Windows {
         }
         NSApp.activate(ignoringOtherApps: true)
         open[id]?.makeKeyAndOrderFront(nil)
+        open[id]?.orderFrontRegardless()   // even when macOS won't let Pilot come forward
         return open[id]
     }
 

@@ -15,7 +15,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
-        let model = ReadbackPanel.shared.model
+        let model = ReadbackPanel.model
         watching = model.$phase.combineLatest(model.$shown).receive(on: RunLoop.main).sink { [weak self] _ in self?.refreshIcon() }
         refreshIcon()
     }
@@ -25,7 +25,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     enum Look: String, CaseIterable { case idle, listening, needsYou = "needs you" }
 
     func refreshIcon() {
-        let model = ReadbackPanel.shared.model
+        let model = ReadbackPanel.model
         var look = AXIsProcessTrusted() && app.interceptor.isRunning ? Look.idle : .needsYou
         if model.shown, case .listening = model.phase { look = .listening }
         item.button?.image = Self.icon(look)
@@ -58,7 +58,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let header = NSMenuItem()
-        let last = ReadbackPanel.shared.model.last, today = Log.today()
+        let last = ReadbackPanel.model.last, today = Log.today()
         let view = NSHostingView(rootView: MenuHeader(last: last, today: today))
         view.frame.size = view.fittingSize
         header.view = view

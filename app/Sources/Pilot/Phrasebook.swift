@@ -118,6 +118,7 @@ struct Phrasebook: View {
                     .padding(.horizontal, 14).padding(.top, 5).padding(.bottom, 7)
                     .background { if on { tongueShape(6, 14).fill(Color.ink) } }
                     .contentShape(Rectangle())
+                    .modifier(FocusRing(shape: tongueShape(8, 16)))
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])

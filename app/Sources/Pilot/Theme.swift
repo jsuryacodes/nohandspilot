@@ -169,6 +169,19 @@ struct UpTo: Layout {
     }
 }
 
+/// The keyboard's place, in the ink of whatever it's on. The Mac's own ring is the accent colour, which can vanish on a
+/// coloured ground.
+struct FocusRing<S: InsettableShape>: ViewModifier {
+    let shape: S
+    var ink = Color.ink
+    @Environment(\.isFocused) private var focused
+
+    @ViewBuilder func body(content: Content) -> some View {
+        let ringed = content.overlay { if focused { shape.strokeBorder(ink, lineWidth: 2).padding(-4) } }
+        if #available(macOS 14, *) { ringed.focusEffectDisabled() } else { ringed }
+    }
+}
+
 /// Buttons hang too. Solid for the one thing to do, a line for the rest.
 struct TongueButton: ButtonStyle {
     var solid = true
@@ -176,7 +189,7 @@ struct TongueButton: ButtonStyle {
     var size: CGFloat = 15
     @Environment(\.isEnabled) private var enabled
 
-    func makeBody(configuration: Configuration) -> some View {
+    func makeBody(configuration: Configuration) -> some View {   // on tongue, mint and gold, pass ink: .throat
         let shape = tongueShape(size * 0.5, size * 1.15)
         configuration.label
             .font(Font(Voice.loud(size) as CTFont))
@@ -185,7 +198,7 @@ struct TongueButton: ButtonStyle {
             .padding(.top, size * 0.56).padding(.bottom, size * 0.66)
             .background { if solid { shape.fill(ink) } else { shape.strokeBorder(ink, lineWidth: 2) } }
             .contentShape(shape)
-            .contentShape(.focusEffect, shape)
+            .modifier(FocusRing(shape: tongueShape(size * 0.5 + 4, size * 1.15 + 4), ink: ink))
             .opacity(enabled ? configuration.isPressed ? 0.75 : 1 : 0.4)
     }
 }

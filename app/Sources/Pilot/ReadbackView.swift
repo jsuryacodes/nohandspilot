@@ -51,7 +51,7 @@ struct TongueBody: View {
     private var ground: Color {
         switch model.phase {
         case .note(_, let needsYou): return needsYou ? .gold : .mint
-        case .sentence: return model.sentence?.isDone == true ? .mint : .tongue
+        case .sentence: return model.sentence?.isDone == true ? .mint : model.sentence?.needsYou == true ? .gold : .tongue
         default: return .tongue
         }
     }
@@ -60,7 +60,7 @@ struct TongueBody: View {
         switch model.phase {
         case .listening(let dictating): Listening(model: model, dictating: dictating, small: isSmall)
         case .writing: Listening(model: model, dictating: false, small: isSmall, writing: true)
-        case .note(let text, let needsYou): Note(text: text, needsYou: needsYou, width: min(700, model.maxWidth - 90))
+        case .note(let text, let needsYou): Note(text: text, needsYou: needsYou, width: min(800, model.maxWidth - 90))
         case .sentence:
             if let s = model.sentence {
                 if isSmall { OneLine(sentence: s, width: model.maxWidth - 48) } else { FullSentence(sentence: s, width: model.maxWidth - 48) }
@@ -120,8 +120,10 @@ private struct Listening: View {
     /// Follows the microphone while you talk, then holds still.
     private var line: some View {
         TimelineView(.animation(minimumInterval: 1 / 60, paused: writing)) { _ in
-            Capsule().frame(height: 3).opacity(0.22)   // where your voice will go
-                .overlay { VoiceLine(levels: small ? model.levels().suffix(84) : model.levels()).fill() }
+            ZStack {
+                Capsule().frame(height: 3).opacity(0.22)   // where your voice will go
+                VoiceLine(levels: small ? model.levels().suffix(84) : model.levels()).fill()
+            }
         }
     }
 }
@@ -160,11 +162,11 @@ struct FullSentence: View {
     /// How many rows of text the sentence takes at a size.
     static func rows(_ s: Sentence, _ size: CGFloat, _ width: CGFloat) -> Int {
         var rows = 1, x: CGFloat = 0
-        for part in s.parts {
+        for (i, part) in s.parts.enumerated() {
             let inner = width - PartBlock.sides * 2
             var w: CGFloat = 0, lines = 1
             for word in part.words {
-                let ww = Voice.width(word.text, word.used ? Voice.loud(size) : Voice.quiet(size))
+                let ww = Voice.width(word.text, s.isLoud(word, in: i) ? Voice.loud(size) : Voice.quiet(size))
                 if w > 0, w + size * PartBlock.space + ww > inner { lines += 1; w = ww } else { w += (w > 0 ? size * PartBlock.space : 0) + ww }
             }
             let block = (lines > 1 ? inner : w) + PartBlock.sides * 2
@@ -191,16 +193,17 @@ struct PartBlock: View {
         VStack(alignment: .leading, spacing: 8) {
             Flow(gap: size * Self.space, rowGap: 0) {
                 ForEach(part.words.indices, id: \.self) { i in
-                    RisingWord(word: part.words[i], size: size, order: i + index * 2, wavy: state == .missed)
+                    RisingWord(text: part.words[i].text, loud: sentence.isLoud(part.words[i], in: index), size: size, order: i + index * 2, wavy: state == .missed)
                 }
             }
             tier(state)
         }
+        .foregroundColor(state.isInsideOut ? .gold : .throat)
         .padding(.horizontal, Self.sides).padding(.top, 6).padding(.bottom, 12)
         .frame(maxHeight: .infinity, alignment: .top)
         .background {
             ZStack(alignment: .leading) {
-                Rectangle().fill(state == .missed || state == .failed ? Color.gold : .tongueLight)
+                Rectangle().fill(state.isInsideOut ? Color.throat : state == .notRun ? .clear : .tongueLight)
                 GeometryReader { g in
                     Rectangle().fill(Color.mint).frame(width: g.size.width * Self.fill(state))
                         .animation(still ? nil : fillAnimation(state), value: Self.fill(state))
@@ -230,7 +233,7 @@ struct PartBlock: View {
             switch state {
             case .missed: Text("Didn’t catch this").talk(16, 620)
             case .failed: Text("Couldn’t do this").talk(16, 620)
-            case .notRun: Text("Not run").talk(16, 450)
+            case .notRun: EmptyView()
             default:
                 if state == .done { Tick.mark(15).padding(.trailing, 1) }
                 if state == .done, let step = part.steps.last(where: { sentence.notes[$0] != nil }), let note = sentence.notes[step] {
@@ -245,9 +248,15 @@ struct PartBlock: View {
     }
 }
 
+extension Sentence.PartState {
+    /// The part it stopped at: gold words on the ink, instead of ink on gold.
+    var isInsideOut: Bool { self == .missed || self == .failed }
+}
+
 /// A word, rising out of the voice line. Loud if Pilot used it; if not, it arrives loud too and goes thin.
 struct RisingWord: View {
-    let word: Readback.Word
+    let text: String
+    let loud: Bool
     let size: CGFloat
     var order = 0
     var wavy = false
@@ -258,9 +267,10 @@ struct RisingWord: View {
 
     var body: some View {
         let done = still || drawn
-        let width = Voice.width(word.text, word.used ? Voice.loud(size) : Voice.quiet(size))
-        Text(word.text)
-            .modifier(WordWeight(size: size, weight: word.used ? 900 : settled || done ? (size < 40 ? 350 : 200) : 900, open: word.used ? 100 : settled || done ? 0 : 100))
+        let width = Voice.width(text, loud ? Voice.loud(size) : Voice.quiet(size))
+        let thin = !loud && (settled || done)
+        Text(text)
+            .modifier(WordWeight(size: size, weight: thin ? (size < 40 ? 350 : 200) : 900, open: thin ? 0 : 100))
             .fixedSize()
             .frame(width: ceil(width), height: size * 1.12)
             .scaleEffect(x: 1, y: risen || done ? 1 : 0.06, anchor: .bottom)
@@ -384,20 +394,17 @@ struct OneLine: View {
     }
 
     private func words(_ i: Int) -> some View {
-        let state = sentence.state(of: i), several = sentence.parts.count > 1 || state == .missed || state == .failed
+        let state = sentence.state(of: i), several = state != .notRun && (sentence.parts.count > 1 || state.isInsideOut)
         return HStack(spacing: size * PartBlock.space) {
             ForEach(sentence.parts[i].words.indices, id: \.self) { w in
                 let word = sentence.parts[i].words[w]
-                (word.used ? Text(word.text).loud(size) : Text(word.text).quiet(size)).lineLimit(1).fixedSize()
+                (sentence.isLoud(word, in: i) ? Text(word.text).loud(size) : Text(word.text).quiet(size)).lineLimit(1).fixedSize()
                     .overlay(alignment: .bottom) { if state == .missed { Wave().stroke(style: StrokeStyle(lineWidth: 1.75, lineCap: .round)).frame(height: 2).offset(y: 1) } }
             }
         }
-        .padding(.horizontal, several ? 10 : 0).padding(.top, several ? 1 : 0).padding(.bottom, several ? 4 : 0)
-        .background {
-            if several {
-                tongueShape(6, 14).fill(state == .missed || state == .failed ? Color.gold : state == .done || state == .doing(0) ? .mint : .tongueLight)
-            }
-        }
+        .foregroundColor(state.isInsideOut ? .gold : .throat)
+        .padding(.horizontal, several ? 10 : 2).padding(.top, several ? 1 : 0).padding(.bottom, several ? 4 : 0)
+        .background { if several { tongueShape(6, 14).fill(state.isInsideOut ? Color.throat : state == .waiting ? .tongueLight : .mint) } }
     }
 
     @ViewBuilder private var detail: some View {

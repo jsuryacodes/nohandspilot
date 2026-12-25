@@ -13,7 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Hands.trackActivations()
         pilot.onLoad = { WakeWord.shared.train($0.trainingPhrases()) }
         pilot.reloadIfChanged()
-        ReadbackPanel.shared.warmUp()
+        ReadbackPanel.warmUp()
         menu = StatusMenu(self)
         Windows.installMenu()
 
@@ -27,10 +27,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         WakeWord.shared.onWake = { [pilot] in pilot.wakeStarted() }
         WakeWord.shared.onCancel = { [pilot] in pilot.wakeCancelled() }
         WakeWord.shared.onListening = { [pilot] dictating in
-            ReadbackPanel.shared.listening(dictating: dictating, ideas: pilot.ideas(for: appName(NSWorkspace.shared.frontmostApplication)))
+            ReadbackPanel.listening(dictating: dictating, ideas: pilot.ideas(for: appName(NSWorkspace.shared.frontmostApplication)))
         }
         WakeWord.shared.onCommand = { [pilot] spoke in pilot.wakeCommand(spoke: spoke) }
-        WakeWord.shared.onDictated = { ReadbackPanel.shared.hide() }
+        WakeWord.shared.onDictated = { ReadbackPanel.hide() }
         if WakeWord.shared.isOn { WakeWord.shared.setOn(true) }
         if !AXIsProcessTrusted() || !Log.prefs.bool(forKey: "onboarded") { showOnboarding() }
         Log.debug("Pilot started. Accessibility: \(AXIsProcessTrusted()). Terminal's Secure Keyboard Entry: "

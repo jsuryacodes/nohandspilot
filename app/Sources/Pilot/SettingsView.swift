@@ -45,7 +45,7 @@ struct SettingsView: View {
                 }
                 section("What you can say") {
                     line("\(facts.commands) commands", "In commands.json. Changes work from your next command.") {
-                        Button("Edit") { NSWorkspace.shared.open(app.pilot.commandsURL) }.buttonStyle(TongueButton(solid: false, size: 13))
+                        Button("Edit") { app.pilot.editCommands() }.buttonStyle(TongueButton(solid: false, size: 13))
                         Button("Reload") { reload() }.buttonStyle(TongueButton(solid: false, size: 13))
                     }
                     line(facts.taught == 1 ? "1 phrase you taught it" : "\(facts.taught) phrases you taught it", "Say “when I say focus time, do open Notion, mute” to add one.") {
@@ -100,9 +100,9 @@ struct SettingsView: View {
         let text = "can you open Chrome, new tab", plan = brain.plan(text, frontmostApp: "Finder", requireTrigger: false, menus: false)
         guard case .run(let steps) = plan else { return }
         let s = Sentence(brain.readback(text, plan), steps)
-        ReadbackPanel.shared.show(s)
-        for (i, t) in [(0, 0.5), (1, 1.1)] { DispatchQueue.main.asyncAfter(deadline: .now() + t) { ReadbackPanel.shared.doing(i, s.id) } }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { ReadbackPanel.shared.sampleDone(s.id) }
+        ReadbackPanel.show(s)
+        for (i, t) in [(0, 0.5), (1, 1.1)] { DispatchQueue.main.asyncAfter(deadline: .now() + t) { ReadbackPanel.doing(i, s.id) } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { ReadbackPanel.sampleDone(s.id) }
     }
 
     // MARK: pieces
@@ -166,16 +166,19 @@ struct StateChip: View {
 
 /// A switch with the site's shapes: mint and a tick when it's on.
 struct TongueToggle: ToggleStyle {
+    var ink = Color.ink   // .throat on tongue, mint and gold
+
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle() } label: {
             HStack(spacing: 16) {
                 configuration.label.font(Font(Voice.font(16, 650) as CTFont)).frame(maxWidth: .infinity, alignment: .leading)
                 let on = configuration.isOn
-                RoundedRectangle(cornerRadius: 14).fill(on ? Color.mint : .clear)
-                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(on ? Color.throat : .ink, lineWidth: 2))
+                Capsule().fill(on ? Color.mint : .clear)
+                    .overlay(RoundedRectangle(cornerRadius: 12.9).stroke(on ? Color.throat : ink, lineWidth: 2).padding(1))   // a stroked capsule grows stubs at its ends
                     .frame(width: 50, height: 28)
+                    .modifier(FocusRing(shape: RoundedRectangle(cornerRadius: 17), ink: ink))
                     .overlay(alignment: on ? .trailing : .leading) {
-                        Circle().fill(on ? Color.throat : .ink).frame(width: 18, height: 18)
+                        Circle().fill(on ? Color.throat : ink).frame(width: 18, height: 18)
                             .overlay { if on { Tick.mark(8).foregroundColor(.mint) } }
                             .padding(.horizontal, 5)
                     }
@@ -208,6 +211,7 @@ private struct SizeChoice: View {
                 .frame(width: 156, height: 84)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.ink, lineWidth: chosen == small ? 4 : 2))
+                .modifier(FocusRing(shape: RoundedRectangle(cornerRadius: 14, style: .continuous)))
                 HStack(spacing: 6) {
                     if chosen == small { Tick.mark(11) }
                     Text(small ? "Small" : "Big").talk(15, chosen == small ? 700 : 500)

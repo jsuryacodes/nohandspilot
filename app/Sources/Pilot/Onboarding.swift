@@ -17,7 +17,7 @@ final class Guide: ObservableObject {
         self.app = app
         health = HealthWatch()
         step = AXIsProcessTrusted() ? .dictionary : .accessibility
-        ReadbackPanel.shared.model.$last.dropFirst().compactMap { $0 }.sink { [weak self] s in if self?.step == .say { self?.heard = s } }.store(in: &watching)
+        ReadbackPanel.model.$last.dropFirst().compactMap { $0 }.sink { [weak self] s in if self?.step == .say { self?.heard = s } }.store(in: &watching)
         health.$now.sink { [weak self] now in
             self?.objectWillChange.send()
             guard self?.step == .accessibility, now.permissions[.accessibility] == .on else { return }
@@ -114,7 +114,7 @@ struct Onboarding: View {
                     ForEach(["open Chrome, new tab, search for tomorrow’s weather", "show numbers", "when I say focus time, do full screen, mute"], id: \.self) { Text($0).loud(23).fixedSize(horizontal: false, vertical: true) }
                 }
                 Toggle("Open Pilot when I log in", isOn: Binding(get: { guide.health.now.login }, set: { Login.set($0); guide.health.look() }))
-                    .toggleStyle(TongueToggle()).frame(width: 330).padding(.top, 6)
+                    .toggleStyle(TongueToggle(ink: .throat)).frame(width: 330).padding(.top, 6)
             }
         }
     }
@@ -132,7 +132,7 @@ struct Onboarding: View {
                 button("Skip this", solid: false) { guide.next() }
             }
         } else {
-            layout("~Say “Pilot, open Finder”.", "Hold your Wispr key while you say it, like any dictation. The words won’t be typed: Pilot takes them and opens Finder.") {
+            layout("~Say “Pilot,\nopen Finder”.", "Hold your Wispr key while you say it, like any dictation. The words won’t be typed: Pilot takes them and opens Finder.") {
                 button("Type it instead", solid: false) { guide.app?.showBar() }
                 button("Skip this", solid: false) { guide.next() }
             }

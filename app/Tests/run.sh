@@ -14,7 +14,8 @@ if [ "$(xcode-select -p)" = "$tools" ]; then
          -Xlinker -rpath -Xlinker "$lib/Frameworks" -Xlinker -rpath -Xlinker "$lib/usr/lib")
 fi
 log="$(mktemp)"
-trap 'rm -f "$log"' EXIT
+export PILOT_DATA_DIR="$(mktemp -d)"   # never the real logs and settings
+trap 'rm -rf "$log" "$PILOT_DATA_DIR"' EXIT
 swift test ${flags[@]+"${flags[@]}"} 2>&1 | tee "$log"
 # When it can't find them, swift test runs nothing and still succeeds.
 grep -q "Test run with [1-9]" "$log" || { echo "No unit tests ran"; exit 1; }
