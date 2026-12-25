@@ -4,7 +4,7 @@
 // forward, "pause" on a paused video says "Already paused", and the errors are worded as Pilot words them.
 import type { Action, Step } from '../brain/brain';
 import { APPS, brain, config, keysLabel, SLOTS, type App } from '../brain/site';
-import { FILES, HELP_ROWS } from './files';
+import { FILE_NAMES, HELP_ROWS, lineCount } from './files';
 import { addressTarget, NEW_TAB, page } from './pages';
 
 export type Win = App | 'Help'; // "What can I say?" is Pilot's second window
@@ -113,7 +113,7 @@ function length(d: Desk, w: Win): number {
     const t = tabOf(d);
     return t ? page(urlOf(t)).length : 1;
   }
-  if (w === 'Visual Studio Code') return Math.max(1, FILES[d.code.file].split('\n').length / 30);
+  if (w === 'Visual Studio Code') return Math.max(1, lineCount(d.code.file) / 30);
   if (w === 'Help') return Math.max(1, HELP_ROWS / 22);
   if (w === 'NoHandsPilot') return 2.2;
   return 1;
@@ -121,9 +121,10 @@ function length(d: Desk, w: Win): number {
 
 // MARK: outcomes
 
-/** What one action did: changed the desktop (with an optional HUD note or a real page to open), can only be
- *  done on a Mac, or failed the way Pilot reports it. */
-type Outcome = { desk: Desk; note?: string; link?: string } | { mac: true } | { error: string };
+/** What one action did: changed the desktop (with an optional note, a real page to open, or the thing it clicked),
+ *  can only be done on a Mac, or failed the way Pilot reports it. */
+type Outcome =
+  { desk: Desk; note?: string; link?: string; hit?: string } | { mac: true } | { error: string };
 const ok = (desk: Desk, note?: string, link?: string): Outcome => ({ desk, note, link });
 const MAC: Outcome = { mac: true };
 const fail = (error: string): Outcome => ({ error });
@@ -131,8 +132,9 @@ const fail = (error: string): Outcome => ({ error });
 export interface StepResult {
   desk: Desk;
   kind: 'done' | 'mac' | 'error';
-  line: string; // what the HUD says for this step
+  line: string; // what Pilot says for this step
   link?: string;
+  hit?: string; // the id of what it clicked, to point at it
 }
 
 /** Runs one step of a plan: every action it can do here, then "On your Mac: …" for the first one it can't. */
@@ -140,6 +142,7 @@ export function runStep(d: Desk, step: Step): StepResult {
   let desk = d;
   let note: string | undefined;
   let link: string | undefined;
+  let hit: string | undefined;
   for (const [i, a] of step.actions.entries()) {
     const r = act(desk, a);
     if ('error' in r) return { desk: d, kind: 'error', line: r.error };
@@ -148,8 +151,9 @@ export function runStep(d: Desk, step: Step): StepResult {
     desk = r.desk;
     note = r.note ?? note;
     link = r.link ?? link;
+    hit = r.hit ?? hit;
   }
-  return { desk, kind: 'done', line: note ?? step.say, link };
+  return { desk, kind: 'done', line: note ?? step.say, link, hit };
 }
 
 /** What Pilot's Hands do on a Mac, for the actions the website can't: "presses ⌘⇧T". */
@@ -745,7 +749,7 @@ export function clickables(d: Desk, w: Win): Clickable[] {
     }
     case 'Visual Studio Code': {
       const files = d.code.sidebar
-        ? Object.keys(FILES).map((f) =>
+        ? FILE_NAMES.map((f) =>
             item(`file:${f}`, f, (x) =>
               ok({ ...x, code: { ...x.code, file: f }, scroll: { ...x.scroll, [w]: 0 } }),
             ),
@@ -890,7 +894,9 @@ function click(d: Desk, target: string, link = false): Outcome {
   const run = (c: Clickable, note: string): Outcome => {
     if (link) return ok({ ...d, numbers: false }, `Copied link: ${c.url}`);
     const r = c.press(d);
-    return 'desk' in r ? { ...r, desk: { ...r.desk, numbers: false }, note: r.note ?? note } : r;
+    return 'desk' in r
+      ? { ...r, desk: { ...r.desk, numbers: false }, note: r.note ?? note, hit: c.id }
+      : r;
   };
   if (d.numbers) {
     // "click 2", or "the second one" / "the last one" while badges are up, means that badge
@@ -927,7 +933,11 @@ function click(d: Desk, target: string, link = false): Outcome {
   let hits = best(target);
   const suffix = / (button|link|tab|icon|field|box|checkbox|option)$/;
   if (!hits.length && suffix.test(target)) hits = best(target.replace(suffix, '')); // "the send button"
-  if (!hits.length) return fail(`Couldn't find ${link ? 'a link ' : ''}"${target}" on screen`);
+  if (!hits.length)
+    return fail(
+      `Couldn't find ${link ? 'a link ' : ''}"${target}" on screen` +
+        (link ? '' : '. Say "show numbers" to pick it'),
+    );
   if (hits.length > 1) {
     // a tie: number just those, in reading order, and let you pick
     const n = hits.length;

@@ -1,5 +1,5 @@
 {
-  "exportedAt": "2026-10-31T06:21:21+05:30",
+  "exportedAt": "2026-12-25T01:42:16+05:30",
   "firstDay": "2026-10-28",
   "lastDay": "2026-10-31",
   "commands": 1140,
@@ -79,6 +79,78 @@
     "median": 1.1,
     "p95": 87.3
   },
+  "ranMs": {
+    "median": 1,
+    "p90": 2.2,
+    "p95": 8.7
+  },
+  "missedMs": {
+    "median": 8.5,
+    "p90": 100.3,
+    "p95": 132
+  },
+  "histogram": [
+    {
+      "from": 0,
+      "to": 0.5,
+      "ran": 9,
+      "missed": 6
+    },
+    {
+      "from": 0.5,
+      "to": 1,
+      "ran": 365,
+      "missed": 48
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "ran": 336,
+      "missed": 57
+    },
+    {
+      "from": 2,
+      "to": 5,
+      "ran": 44,
+      "missed": 32
+    },
+    {
+      "from": 5,
+      "to": 10,
+      "ran": 10,
+      "missed": 41
+    },
+    {
+      "from": 10,
+      "to": 20,
+      "ran": 13,
+      "missed": 65
+    },
+    {
+      "from": 20,
+      "to": 50,
+      "ran": 21,
+      "missed": 14
+    },
+    {
+      "from": 50,
+      "to": 100,
+      "ran": 2,
+      "missed": 39
+    },
+    {
+      "from": 100,
+      "to": 200,
+      "ran": 2,
+      "missed": 32
+    },
+    {
+      "from": 200,
+      "to": 500,
+      "ran": 0,
+      "missed": 4
+    }
+  ],
   "totalMs": {
     "median": 122,
     "p95": 1130

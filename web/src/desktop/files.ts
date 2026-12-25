@@ -1,18 +1,22 @@
-// Real files from this repo, shown in the mock VS Code: the commands the site runs on, the Swift it was ported
-// from, and the README.
-import brainSwift from '../../../app/Sources/PilotBrain/Brain.swift?raw';
-import commandsJson from '../../../commands/commands.json?raw';
-import readme from '../../../README.md?raw';
+// Real files from this repo, shown in the drawn VS Code: the commands the site runs on, the Swift it was ported from,
+// and the README. Loaded when VS Code opens them, so they cost nothing until then.
 import { config } from '../brain/site';
 
-export const FILES: Record<string, string> = {
-  'commands.json': commandsJson,
-  'Brain.swift': brainSwift,
-  'README.md': readme,
+const LOAD: Record<string, () => Promise<{ default: string }>> = {
+  'commands.json': () => import('../../../commands/commands.json?raw'),
+  'Brain.swift': () => import('../../../app/Sources/PilotBrain/Brain.swift?raw'),
+  'README.md': () => import('../../../README.md?raw'),
 };
-export const README = readme;
+export const FILE_NAMES = Object.keys(LOAD);
+const loaded: Record<string, string> = {};
 
-/** "What can I say?", built like Pilot's own help window (main.swift helpText): every phrase, by app. */
+export async function loadFile(name: string): Promise<string> {
+  return (loaded[name] ??= (await LOAD[name]()).default);
+}
+/** How long a file is, in lines. A guess until it has loaded. */
+export const lineCount = (name: string) => loaded[name]?.split('\n').length ?? 240;
+
+/** "What can I say?", built like Pilot's own window: every phrase, by app. */
 export interface HelpGroup {
   title: string;
   rows: { phrases: string[]; note?: string }[];
@@ -36,8 +40,13 @@ export const HELP: HelpGroup[] = [
     })),
   },
   {
-    title: 'Websites ("open github", "search youtube for lofi")',
-    rows: [{ phrases: Object.keys(config.sites ?? {}).sort() }],
+    title: 'Websites',
+    rows: [
+      {
+        phrases: Object.keys(config.sites ?? {}).sort(),
+        note: 'open one, or search it for something',
+      },
+    ],
   },
 ];
 export const HELP_ROWS = HELP.reduce((n, g) => n + g.rows.length + 1, 0);

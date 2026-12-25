@@ -217,7 +217,7 @@ describe('click by name', () => {
   });
   test('nothing by that name', () => {
     expect(say(after('open Finder'), 'click the moon').lines).toEqual([
-      'Couldn\'t find "moon" on screen',
+      'Couldn\'t find "moon" on screen. Say "show numbers" to pick it',
     ]);
   });
   test('by mouse, the same effect without the HUD', () => {

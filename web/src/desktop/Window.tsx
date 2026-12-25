@@ -1,6 +1,5 @@
-import { motion, useDragControls, useMotionValue, useReducedMotion } from 'framer-motion';
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
-import { easeOut, slow } from '../motion';
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useReducedMotion } from '../hooks';
 
 export interface Rect {
   x: number;
@@ -8,18 +7,17 @@ export interface Rect {
   w: number;
   h: number;
 }
-
 interface Props {
   label: string;
   title: ReactNode;
-  active: boolean; // the front window: coloured traffic lights
+  plain: boolean; // a plain title gets the active window's stripes behind it; tabs don't
+  active: boolean;
   z: number;
   rect: Rect;
   full?: Rect; // set while full screen
   minimised: boolean;
   hidden: boolean;
-  stage: RefObject<HTMLDivElement | null>;
-  stageHeight: number;
+  bounds: { width: number; height: number };
   onFocus: () => void;
   onClose: () => void;
   onMinimise: () => void;
@@ -27,84 +25,80 @@ interface Props {
   children: ReactNode;
 }
 
-/** A Mac window: dragged by its title bar, brought forward by a click, and animated as it opens, closes,
- *  minimises (down towards the Dock) and goes full screen. */
+/** A Mac window in one ink. Dragged by its title bar, brought forward by a click; the front one has the striped bar. */
 export function Window(p: Props) {
-  const controls = useDragControls();
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
+  const [moved, setMoved] = useState({ x: 0, y: 0 });
+  const grab = useRef<{ x: number; y: number }>(undefined);
+  const [dragging, setDragging] = useState(false);
   const r = p.full ?? p.rect;
+  const at = p.full ? { x: 0, y: 0 } : moved;
   const away = p.minimised || p.hidden;
 
+  const onPointerMove = (e: PointerEvent) => {
+    if (!grab.current) return;
+    const clamp = (v: number, from: number, to: number) => Math.min(to, Math.max(from, v));
+    setMoved({
+      x: clamp(e.clientX - grab.current.x, 80 - r.w - r.x, p.bounds.width - 80 - r.x),
+      y: clamp(e.clientY - grab.current.y, 34 - r.y, p.bounds.height - 40 - r.y),
+    });
+  };
+  const drop = () => {
+    grab.current = undefined;
+    setDragging(false);
+  };
   return (
-    <motion.section
+    <section
       aria-label={`${p.label} window`}
       inert={away}
-      className="absolute flex flex-col overflow-hidden rounded-md bg-os-window font-os text-[13px] text-os-text shadow-window"
-      // full screen ignores where it was dragged; leaving it puts the window back there, as on a Mac
-      style={{ x: p.full ? 0 : x, y: p.full ? 0 : y, zIndex: p.z, transformOrigin: '50% 100%' }}
-      initial={{ opacity: 0, scale: 0.94, left: r.x, top: r.y, width: r.w, height: r.h }}
-      animate={{
-        opacity: away ? 0 : 1,
-        scale: p.minimised ? 0.18 : 1,
-        left: r.x,
-        top: p.minimised ? p.stageHeight - r.h * 0.4 : r.y,
+      data-dragging={dragging || undefined}
+      className={`win absolute flex flex-col overflow-hidden border-[2.5px] border-ink bg-paper ${p.full ? '' : 'rounded-window'}`}
+      style={{
+        left: r.x + at.x,
+        top: r.y + at.y,
         width: r.w,
         height: r.h,
-        borderRadius: p.full ? 0 : 12,
+        zIndex: p.z,
+        opacity: away ? 0 : undefined,
+        visibility: away ? 'hidden' : undefined,
+        transform: p.minimised ? 'translate(-40%, 30%) scale(0.08)' : undefined,
       }}
-      exit={{ opacity: 0, scale: 0.96 }}
-      transition={{ duration: slow, ease: easeOut }}
-      drag={!p.full}
-      dragControls={controls}
-      dragListener={false}
-      dragMomentum={false}
-      dragElastic={0}
-      dragConstraints={p.stage}
       onPointerDownCapture={p.onFocus}
     >
       <header
-        onPointerDown={(e) => !p.full && controls.start(e)}
-        className="relative flex h-[38px] shrink-0 cursor-default select-none items-center bg-os-chrome"
+        onPointerDown={(e) => {
+          if (p.full || (e.target as HTMLElement).closest('button')) return;
+          grab.current = { x: e.clientX - moved.x, y: e.clientY - moved.y };
+          setDragging(true);
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={onPointerMove}
+        onPointerUp={drop}
+        onPointerCancel={drop}
+        className="relative flex h-10 shrink-0 cursor-default touch-none items-center border-b-2 border-ink"
       >
+        {p.active && p.plain && (
+          <span
+            aria-hidden
+            className="absolute inset-x-3 inset-y-[9px] bg-[repeating-linear-gradient(var(--color-ink)_0_2px,transparent_2px_5px)]"
+          />
+        )}
         <Lights {...p} />
         <div className="flex min-w-0 flex-1 self-stretch">{p.title}</div>
       </header>
-      <div className="relative min-h-0 flex-1 border-t border-os-line">{p.children}</div>
-    </motion.section>
+      <div className="@container relative min-h-0 flex-1">{p.children}</div>
+    </section>
   );
 }
 
-/** Close, minimise, full screen: Mac-size dots (coloured in the front window, or on hover) in 24 px hit areas. */
-function Lights({ label, active, onClose, onMinimise, onFull }: Props) {
+/** Close, minimise and full screen: three rings (the marks show on hover and focus) in 24 px hit areas. */
+function Lights({ label, onClose, onMinimise, onFull }: Props) {
   const lights = [
-    {
-      name: `Close ${label}`,
-      on: onClose,
-      on_: 'bg-os-close',
-      hover: 'group-hover/lights:bg-os-close',
-      glyph: 'M4 4l4 4m0-4-4 4',
-    },
-    {
-      name: `Minimise ${label}`,
-      on: onMinimise,
-      on_: 'bg-os-min',
-      hover: 'group-hover/lights:bg-os-min',
-      glyph: 'M3.5 6h5',
-    },
-    {
-      name: `Full screen ${label}`,
-      on: onFull,
-      on_: 'bg-os-zoom',
-      hover: 'group-hover/lights:bg-os-zoom',
-      glyph: 'M4 3.5h4.5V8M8 8.5H3.5V4',
-    },
+    { name: `Close ${label}`, on: onClose, d: 'M4 4l4 4m0-4-4 4' },
+    { name: `Minimise ${label}`, on: onMinimise, d: 'M3.5 6h5' },
+    { name: `Full screen ${label}`, on: onFull, d: 'M4 3.5h4.5V8M8 8.5H3.5V4' },
   ];
   return (
-    <div
-      className="group/lights flex shrink-0 items-center px-[7px]"
-      onPointerDown={(e) => e.stopPropagation()}
-    >
+    <div className="group/lights relative ml-1.5 flex shrink-0 items-center bg-paper px-1">
       {lights.map((l) => (
         <button
           key={l.name}
@@ -113,20 +107,20 @@ function Lights({ label, active, onClose, onMinimise, onFull }: Props) {
           onClick={l.on}
           className="grid size-6 place-items-center rounded-full"
         >
-          <span
-            className={`grid size-3 place-items-center rounded-full ${active ? l.on_ : `bg-os-control ${l.hover}`}`}
+          <svg
+            viewBox="0 0 12 12"
+            aria-hidden
+            className="size-3.5 stroke-ink"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            fill="none"
           >
-            <svg
-              viewBox="0 0 12 12"
-              aria-hidden
-              className="size-2.5 stroke-black/55 opacity-0 group-hover/lights:opacity-100"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-              fill="none"
-            >
-              <path d={l.glyph} />
-            </svg>
-          </span>
+            <circle cx="6" cy="6" r="5.1" />
+            <path
+              d={l.d}
+              className="opacity-0 group-focus-within/lights:opacity-100 group-hover/lights:opacity-100"
+            />
+          </svg>
         </button>
       ))}
     </div>
@@ -136,10 +130,10 @@ function Lights({ label, active, onClose, onMinimise, onFull }: Props) {
 /** Keeps a scroll area where the simulation says it is (in screens), smoothly unless motion is reduced. */
 export function useScrollTo(screens: number) {
   const ref = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
+  const still = useReducedMotion();
   useEffect(() => {
     const el = ref.current;
-    if (el) el.scrollTo({ top: screens * el.clientHeight, behavior: reduce ? 'auto' : 'smooth' });
-  }, [screens, reduce]);
+    if (el) el.scrollTo({ top: screens * el.clientHeight, behavior: still ? 'auto' : 'smooth' });
+  }, [screens, still]);
   return ref;
 }

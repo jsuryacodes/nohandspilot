@@ -3,7 +3,7 @@
 // second after it the transcript is cancelled (that second is read only to see it wasn't "No Hands Pilot"), and
 // nothing after the name is run, typed or logged. Wispr writes
 // every command. When the microphone goes quiet (its loudness, not words) Pilot stops Wispr, and Wispr's paste is the
-// command. Wispr's mic needs ~0.37 s to open, so the HUD says "🎙 Listening…" only then. "Pilot, dictate" starts
+// command. Wispr's mic needs ~0.37 s to open, so the screen says "Listening" only then. "Pilot, dictate" starts
 // Wispr for free text and stops it when you go quiet. Off unless you switch it on (Pilot menu, or "start listening").
 // Main thread only, except the audio tap.
 import AppKit
@@ -17,11 +17,15 @@ final class WakeWord {
     var onWake: () -> Void = {}
     /// It wasn't you calling Pilot after all: Wispr was stopped, drop whatever it sends.
     var onCancel: () -> Void = {}
-    /// Wispr's mic is on: say the command now.
-    var onListening: () -> Void = {}
+    /// Wispr's mic is on: say the command now (or, dictating, whatever you want typed).
+    var onListening: (_ dictating: Bool) -> Void = { _ in }
     /// You went quiet and Pilot stopped Wispr: whether you spoke while its mic was on (only then can its text follow).
     var onCommand: (_ spoke: Bool) -> Void = { _ in }
-    var isOn: Bool { UserDefaults.standard.bool(forKey: "wakeWord") }
+    /// You went quiet and the dictation is over.
+    var onDictated: () -> Void = {}
+    var isOn: Bool { Log.prefs.bool(forKey: "wakeWord") }
+    /// How loud you've been since Wispr's mic came on, 0 to 1, about 47 a second: the voice line on screen.
+    var levels: [Float] { lock.lock(); defer { lock.unlock() }; return heardLevels }
 
     // Seconds of quiet (the mic's loudness) that end a command and a dictation, how long to wait for you to start once
     // Wispr's mic is on, and the longest a command may run. Tune here: a shorter pause runs sooner but cuts off anyone
@@ -30,7 +34,9 @@ final class WakeWord {
     // Measured on this Mac (29 Oct): Wispr's mic is on 0.35–0.38 s after its link or its fn key.
     private let wisprMicDelay = 0.37
     /// How Apple's recognizer writes "Pilot". "Violet" came up twice on 70 of your recordings; "Pilots" / "Pilot's" too.
-    private static let names: Set<String> = ["pilot", "pilots", "pilate", "pilates", "violet"]
+    static let names: Set<String> = ["pilot", "pilots", "pilate", "pilates", "violet"]
+
+    static let needsPermission = "Turn on the Microphone and Speech Recognition for Pilot in Settings"
 
     private enum Mode { case listening, command, dictation }
     private var mode = Mode.listening
@@ -39,7 +45,8 @@ final class WakeWord {
         let r = SFSpeechRecognizer()   // your language, if it works offline
         return r?.supportsOnDeviceRecognition == true ? r : SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
     }()
-    private let lock = NSLock()   // guards the four below: the audio thread writes them
+    private let lock = NSLock()   // guards the six below: the audio thread writes them
+    private var heardLevels: [Float] = [], hearing = false   // hearing: from Wispr's mic coming on until you go quiet
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var lastBuffer = Date(), lastLoud = Date.distantPast, noiseFloor: Float = -50
     private var task: SFSpeechRecognitionTask?
@@ -60,7 +67,7 @@ final class WakeWord {
 
     /// Listening for "Pilot" on or off, remembered across restarts.
     func setOn(_ on: Bool) {
-        UserDefaults.standard.set(on, forKey: "wakeWord")
+        Log.prefs.set(on, forKey: "wakeWord")
         if on {
             prepare { [self] in
                 newTask()
@@ -116,13 +123,13 @@ final class WakeWord {
             AVCaptureDevice.requestAccess(for: .audio) { mic in
                 DispatchQueue.main.async { [self] in
                     guard speech == .authorized, mic else {
-                        UserDefaults.standard.set(false, forKey: "wakeWord")
-                        HUD.show("⚠︎ Allow Pilot under System Settings → Privacy & Security → Microphone and Speech Recognition", seconds: 5)
+                        Log.prefs.set(false, forKey: "wakeWord")
+                        ReadbackPanel.note(Self.needsPermission, needsYou: true, seconds: 5)
                         return
                     }
-                    guard recognizer?.supportsOnDeviceRecognition == true else { HUD.show("⚠︎ Offline speech recognition isn't available"); return }
+                    guard recognizer?.supportsOnDeviceRecognition == true else { ReadbackPanel.note("This Mac has no offline speech recognition, so Pilot can’t listen for its name", needsYou: true, seconds: 4); return }
                     if !engine.isRunning {
-                        do { try startEngine() } catch { HUD.show("⚠︎ Couldn't open the microphone: \(error.localizedDescription)"); return }
+                        do { try startEngine() } catch { ReadbackPanel.note("Couldn’t open the microphone: \(error.localizedDescription)", needsYou: true, seconds: 4); return }
                     }
                     then()
                 }
@@ -141,6 +148,7 @@ final class WakeWord {
             lastBuffer = now
             noiseFloor = db < noiseFloor ? db : noiseFloor + (db - noiseFloor) * 0.002   // drops at once, rises slowly
             if db > max(noiseFloor + 15, -60) { lastLoud = now }   // speech, not the room
+            if hearing { heardLevels.append(min(1, max(0, (db - max(noiseFloor, -60) - 6) / 32))) }
             lock.unlock()
         }
         engine.prepare()
@@ -192,25 +200,32 @@ final class WakeWord {
     /// The name, said to Pilot: not the "pilot" in the project's name, "No Hands Pilot", however the recognizer writes
     /// "no hands" ("hand", "hans", "hens", "and", "nohands"; checked on 31 Oct with Indian English voices). Looks at
     /// the two words on each side of it.
-    private static func calls(_ words: [String], at i: Int) -> Bool {
+    static func calls(_ words: [String], at i: Int) -> Bool {
         guard names.contains(words[i]) else { return false }
         return !(words[max(0, i - 2)..<i] + words[(i + 1)..<min(words.count, i + 3)]).contains { w in
             ["no", "know", "and", "ands", "ends"].contains(w) || w.hasPrefix("han") || w.hasPrefix("hen") || w.hasSuffix("hands")
         }
     }
 
+    /// After waking: the recognizer has corrected "Pilot" to the project's name. Stricter than `calls`, because a command may
+    /// follow the name by now: "Pilot, mute and pause" has an "and" next to it and must go on.
+    static func isProjectName(_ words: [String]) -> Bool {
+        words.contains(where: names.contains) && !words.indices.contains { calls(words, at: $0) }
+            && words.contains { $0.hasPrefix("han") || $0.hasPrefix("hen") || $0.hasSuffix("hands") }
+    }
+
     /// Only ever looks for the name. Nothing else in the transcript is kept past this function.
     private func heard(_ segments: [String]) {
-        guard mode == .listening else { return }
+        guard mode != .dictation else { return }
         let split = segments.flatMap { $0.split(separator: " ") }.map { $0.lowercased().filter(\.isLetter) }   // a final result can hold "Pilot scroll" in one segment
         guard split != words else { return }
         words = split
         lastChange = Date()
         if mode == .command {   // the first second after waking: was it "No Hands Pilot" after all? Nothing else is read
-            if Date() < checkUntil, words.contains(where: Self.names.contains), !words.indices.contains(where: { Self.calls(words, at: $0) }) { cancelWake() }
+            if Date() < checkUntil, Self.isProjectName(words) { cancelWake() }
             return
         }
-        guard mode == .listening, words.indices.contains(where: { Self.calls(words, at: $0) }) else { return }
+        guard words.indices.contains(where: { Self.calls(words, at: $0) }) else { return }
         wake()
     }
 
@@ -219,6 +234,7 @@ final class WakeWord {
         openWispr("stop-hands-free")
         wisprStopped = Date()
         mode = .listening
+        lock.lock(); hearing = false; lock.unlock()
         Log.debug("Wake word: it was \"No Hands Pilot\", stopped Wispr")
         onCancel()
         newTask()
@@ -246,7 +262,11 @@ final class WakeWord {
         let wait = max(0, wisprStopped.timeIntervalSinceNow + 0.5)   // Wispr ignores a start while it finishes the last session
         wisprStarted = Date() + wait
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) { self.openWispr("start-hands-free") }
-        DispatchQueue.main.asyncAfter(deadline: .now() + wait + wisprMicDelay) { [self] in if mode == m { onListening() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait + wisprMicDelay) { [self] in
+            guard mode == m else { return }
+            lock.lock(); heardLevels = []; hearing = true; lock.unlock()
+            onListening(m == .dictation)
+        }
     }
 
     /// No more transcript: nothing after the name is heard by Apple's recognizer.
@@ -287,8 +307,9 @@ final class WakeWord {
         wisprStopped = Date()
         let was = mode
         mode = .listening
+        lock.lock(); hearing = false; lock.unlock()
         Log.debug("Wake word: stopped Wispr after \(took) (\(spoke ? "you spoke" : "nothing said"))")
-        if was == .command { onCommand(spoke) }
+        if was == .command { onCommand(spoke) } else { onDictated() }
         if isOn { newTask() } else { stopEngine() }   // a dictation can run with listening off
     }
 

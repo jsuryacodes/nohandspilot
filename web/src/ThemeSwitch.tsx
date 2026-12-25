@@ -4,7 +4,7 @@ import { setTheme, useTheme, type Theme } from './theme';
 const icon = {
   fill: 'none',
   stroke: 'currentColor',
-  strokeWidth: 1.5,
+  strokeWidth: 1.8,
   strokeLinecap: 'round',
   strokeLinejoin: 'round',
 } as const;
@@ -41,13 +41,13 @@ export function ThemeSwitch({ className = '' }: { className?: string }) {
   const theme = useTheme();
   const name = useId();
   return (
-    <fieldset className={`flex rounded-full border border-line p-0.5 ${className}`}>
+    <fieldset className={`flex rounded-full border-2 border-ink p-0.5 ${className}`}>
       <legend className="sr-only">Theme</legend>
       {OPTIONS.map((o) => (
         <label
           key={o.value}
           title={o.label}
-          className="grid size-7 cursor-pointer place-items-center rounded-full text-fg-3 transition hover:text-fg has-checked:bg-surface-3 has-checked:text-fg has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-fg"
+          className="grid size-6 cursor-pointer place-items-center rounded-full text-ink hover:bg-hush has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
         >
           <input
             type="radio"

@@ -5,7 +5,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  { ignores: ['dist'] },
+  { ignores: ['dist', 'public/v1'] } /* the winning version, already built */,
   js.configs.recommended,
   tseslint.configs.recommended,
   reactHooks.configs.flat.recommended,

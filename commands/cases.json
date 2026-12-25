@@ -1,0 +1,415 @@
+{
+  "about": [
+    "What Pilot does with each sentence, against the real commands.json. Checked by app/Sources/BrainCheck (Swift) and web/src/brain/brain.test.ts (TypeScript), so the two Brains can't drift apart.",
+    "text: what was said. app: the app in front. trigger false: typed in the command bar, where \"Pilot\" is optional. wake true: said after the wake word. typos false: app names must be exact. taught: phrases taught by voice.",
+    "actions: what runs, in order; null means nothing does. plan, readback and suggestion check more than that."
+  ],
+  "fixtures": {
+    "apps": ["Google Chrome", "Claude", "Visual Studio Code", "Finder", "Telegram", "WhatsApp", "Safari", "Terminal", "GitHub Desktop", "YouTube", "ChatGPT", "Spotify", "Music", "Numbers Creator Studio", "OBS", "Time Machine"],
+    "appAliases": { "OBS Studio": "OBS", "Numbers": "Numbers Creator Studio", "Code": "Visual Studio Code" },
+    "slots": {
+      "profile": [ ["Alex", "Default"], ["College", "Profile 1"], ["Alex Kim", "Profile 2"], ["Work", "Profile 9"], ["Alex Kim", "Default"], ["PARK ALEX KIM", "Profile 1"], ["Alex Kim Park", "Profile 2"] ],
+      "folder": [ ["downloads", "/Users/me/Downloads"], ["documents", "/Users/me/Documents"], ["home", "/Users/me"], ["applications", "/Applications"] ]
+    },
+    "menus": {
+      "Google Chrome": [ ["File", "Export as PDF…"], ["Tab", "Duplicate Tab"], ["View", "Developer", "View Source"], ["Bookmarks", "Bookmarks & Lists"], ["File", "New Tab"] ]
+    }
+  },
+  "training": ["open chrome", "scroll right across space", "click 12", "pause video", "study mode", "switch to College profile"],
+  "groups": [
+    {
+      "name": "trigger handling: punctuation, case, \"hey\", no trigger",
+      "cases": [
+        { "text": "Pilot, open Chrome.", "actions": [{ "kind": "openApp", "app": "Google Chrome" }] },
+        { "text": "pilot open chrome", "actions": [{ "kind": "openApp", "app": "Google Chrome" }] },
+        { "text": "  Hey, Pilot: launch Visual Studio Code!", "actions": [{ "kind": "openApp", "app": "Visual Studio Code" }] },
+        { "text": "Open Chrome.", "actions": null, "plan": { "kind": "notForPilot" } },
+        { "text": "Pilots are great", "actions": null },
+        { "text": "Pilot programs are useful.", "actions": null },
+        { "text": "open chrome", "trigger": false, "actions": [{ "kind": "openApp", "app": "Google Chrome" }] }
+      ]
+    },
+    {
+      "name": "sentences from the real usage log (28 Oct)",
+      "cases": [
+        { "text": "Pilot, open Chrome in a new tab and search \"hello\". ", "actions": [{ "kind": "openApp", "app": "Google Chrome" }, { "kind": "keys", "keys": "cmd+t" }, { "kind": "keys", "keys": "cmd+l" }, { "kind": "type", "text": "hello" }, { "kind": "keys", "keys": "enter" }] },
+        { "text": "Pilot, open Chrome and search hello. ", "actions": [{ "kind": "openApp", "app": "Google Chrome" }, { "kind": "keys", "keys": "cmd+l" }, { "kind": "type", "text": "hello" }, { "kind": "keys", "keys": "enter" }] },
+        { "text": "Pilot, can you switch the Chrome profile to Alex Kim Park? ", "actions": [{ "kind": "chromeProfile", "profile": "Profile 2" }] },
+        { "text": "Pilot, can you switch the Chrome profile to Alex Kim? ", "actions": [{ "kind": "chromeProfile", "profile": "Profile 2" }] },
+        { "text": "Pilot, can you open a new Chrome tab? ", "actions": [{ "kind": "openApp", "app": "Google Chrome" }, { "kind": "keys", "keys": "cmd+t" }] },
+        { "text": "Pilot, open a new Chrome tab. ", "actions": [{ "kind": "openApp", "app": "Google Chrome" }, { "kind": "keys", "keys": "cmd+t" }] },
+        { "text": "open chrome , open a new tab and search hello", "trigger": false, "actions": [{ "kind": "openApp", "app": "Google Chrome" }, { "kind": "keys", "keys": "cmd+t" }, { "kind": "keys", "keys": "cmd+l" }, { "kind": "type", "text": "hello" }, { "kind": "keys", "keys": "enter" }] }
+      ]
+    },
+    {
+      "name": "profiles",
+      "cases": [
+        { "text": "Pilot, switch to my college profile", "actions": [{ "kind": "chromeProfile", "profile": "Profile 1" }] },
+        { "text": "Pilot, switch to work profile", "app": "Finder", "actions": [{ "kind": "chromeProfile", "profile": "Profile 9" }] },
+        { "text": "Pilot, change chrome profile to Alex", "actions": [{ "kind": "chromeProfile", "profile": "Default" }] }
+      ]
+    },
+    {
+      "name": "fuzzy app names, strict quit",
+      "cases": [
+        { "text": "Pilot, switch to telegrm", "actions": [{ "kind": "openApp", "app": "Telegram" }] },
+        { "text": "Pilot, open VS Code", "actions": [{ "kind": "openApp", "app": "Visual Studio Code" }] },
+        { "text": "Pilot, quit chrome", "actions": [{ "kind": "quitApp", "app": "Google Chrome" }] },
+        { "text": "Pilot, quit chrom", "actions": null }
+      ]
+    },
+    {
+      "name": "sites and search",
+      "cases": [
+        { "text": "Pilot, open GitHub", "actions": [{ "kind": "openURL", "url": "https://github.com" }] },
+        { "text": "Pilot, go to docker.com", "actions": [{ "kind": "openURL", "url": "https://docker.com" }] },
+        { "text": "Pilot, search YouTube for lofi music", "actions": [{ "kind": "openURL", "url": "https://www.youtube.com/results?search_query=lofi%20music" }] },
+        { "text": "Pilot, play lofi beats on YouTube", "actions": [{ "kind": "openURL", "url": "https://www.youtube.com/results?search_query=lofi%20beats" }] },
+        { "text": "Pilot, search for docker networking on stack overflow", "actions": [{ "kind": "openURL", "url": "https://stackoverflow.com/search?q=docker%20networking" }] },
+        { "text": "Pilot, search for docker in chrome", "app": "Finder", "actions": [{ "kind": "openApp", "app": "Google Chrome" }, { "kind": "keys", "keys": "cmd+l" }, { "kind": "type", "text": "docker" }, { "kind": "keys", "keys": "enter" }] },
+        { "text": "Pilot, search for docker", "app": "Terminal", "actions": [{ "kind": "openApp", "app": "Google Chrome" }, { "kind": "keys", "keys": "cmd+t" }, { "kind": "type", "text": "docker" }, { "kind": "keys", "keys": "enter" }] },
+        { "text": "Pilot, search for chrome extensions", "app": "Google Chrome", "actions": [{ "kind": "keys", "keys": "cmd+l" }, { "kind": "type", "text": "chrome extensions" }, { "kind": "keys", "keys": "enter" }] },
+        { "text": "Pilot, ask Claude what is a docker bridge network", "actions": [{ "kind": "openApp", "app": "Claude" }, { "kind": "keys", "keys": "cmd+n" }, { "kind": "wait", "ms": 600 }, { "kind": "type", "text": "what is a docker bridge network" }, { "kind": "wait", "ms": 100 }, { "kind": "keys", "keys": "enter" }] }
+      ]
+    },
+    {
+      "name": "chains",
+      "cases": [
+        { "text": "Pilot, open Chrome, new tab, search for Docker networking.", "actions": [{ "kind": "openApp", "app": "Google Chrome" }, { "kind": "keys", "keys": "cmd+t" }, { "kind": "keys", "keys": "cmd+l" }, { "kind": "type", "text": "Docker networking" }, { "kind": "keys", "keys": "enter" }] },
+        { "text": "Pilot open chrome then new tab and then scroll down", "actions": [{ "kind": "openApp", "app": "Google Chrome" }, { "kind": "keys", "keys": "cmd+t" }, { "kind": "scroll", "direction": "down", "amount": 6 }] },
+        { "text": "Pilot, scroll right", "actions": [{ "kind": "scroll", "direction": "right", "amount": 6 }] },
+        { "text": "Pilot, scroll to the left.", "actions": [{ "kind": "scroll", "direction": "left", "amount": 6 }] },
+        { "text": "Pilot, scroll right across space", "actions": [{ "kind": "keys", "keys": "ctrl+right" }], "why": "\"… across space\" moves between full-screen apps and desktops; plain \"scroll\" stays in the app" },
+        { "text": "Pilot, scroll to the left across spaces.", "actions": [{ "kind": "keys", "keys": "ctrl+left" }] },
+        { "text": "Pilot, scroll up across the space", "actions": [{ "kind": "keys", "keys": "ctrl+up" }] },
+        { "text": "Pilot, scroll down across spaces", "actions": [{ "kind": "keys", "keys": "ctrl+down" }] },
+        { "text": "Pilot, search for salt and pepper", "app": "Google Chrome", "actions": [{ "kind": "keys", "keys": "cmd+l" }, { "kind": "type", "text": "salt and pepper" }, { "kind": "keys", "keys": "enter" }] },
+        { "text": "Pilot, open chrome, blorp, new tab", "actions": null },
+        { "text": "Pilot, open YouTube website, then scroll down a lot", "actions": [{ "kind": "openURL", "url": "https://www.youtube.com" }, { "kind": "scroll", "direction": "down", "amount": 16 }] }
+      ]
+    },
+    {
+      "name": "per-app commands, \"in <app>\", app named mid-sentence, filler words",
+      "cases": [
+        { "text": "Pilot, toggle the sidebar", "app": "Visual Studio Code", "actions": [{ "kind": "keys", "keys": "cmd+b" }] },
+        { "text": "Pilot, toggle sidebar", "app": "Finder", "actions": [{ "kind": "keys", "keys": "ctrl+cmd+s" }] },
+        { "text": "Pilot, open the sidebar in Claude", "actions": [{ "kind": "openApp", "app": "Claude" }, { "kind": "keys", "keys": "cmd+b" }] },
+        { "text": "Pilot, close the Claude sidebar", "actions": [{ "kind": "openApp", "app": "Claude" }, { "kind": "keys", "keys": "cmd+b" }] },
+        { "text": "Pilot, um, can you please open a new tab for me", "app": "Google Chrome", "actions": [{ "kind": "keys", "keys": "cmd+t" }] },
+        { "text": "Pilot, I want to go back", "app": "Google Chrome", "actions": [{ "kind": "keys", "keys": "cmd+[" }] },
+        { "text": "Pilot, open the terminal in VS Code", "actions": [{ "kind": "openApp", "app": "Visual Studio Code" }, { "kind": "keys", "keys": "ctrl+`" }] },
+        { "text": "Pilot, go to tab three", "app": "Google Chrome", "actions": [{ "kind": "keys", "keys": "cmd+3" }] },
+        { "text": "Pilot, switch to the last tab", "app": "Google Chrome", "actions": [{ "kind": "keys", "keys": "cmd+9" }] }
+      ]
+    },
+    {
+      "name": "commands aimed at an app stay in that app (real miss, 28 Oct)",
+      "cases": [
+        { "text": "Pilot, can you search Sam Rivera in WhatsApp? ", "actions": [{ "kind": "openApp", "app": "WhatsApp" }, { "kind": "keys", "keys": "cmd+f" }, { "kind": "wait", "ms": 250 }, { "kind": "type", "text": "Sam Rivera" }] },
+        { "text": "Pilot, search sam rivera on whatsapp", "actions": [{ "kind": "openApp", "app": "WhatsApp" }, { "kind": "keys", "keys": "cmd+f" }, { "kind": "wait", "ms": 250 }, { "kind": "type", "text": "sam rivera" }] },
+        { "text": "Pilot, search for Sam", "app": "WhatsApp", "actions": [{ "kind": "keys", "keys": "cmd+f" }, { "kind": "wait", "ms": 250 }, { "kind": "type", "text": "Sam" }] },
+        { "text": "Pilot, search for notes in Telegram", "actions": [{ "kind": "openApp", "app": "Telegram" }, { "kind": "keys", "keys": "cmd+f" }, { "kind": "wait", "ms": 150 }, { "kind": "type", "text": "notes" }] },
+        { "text": "Pilot, open GitHub in Chrome", "actions": [{ "kind": "openURL", "url": "https://github.com" }] }
+      ]
+    },
+    {
+      "name": "chains stay in the app they switched to; display names; reserved phrases (real misses, 28 Oct)",
+      "cases": [
+        { "text": "Pilot, can you open music and search Florida?", "actions": [{ "kind": "openApp", "app": "Music" }, { "kind": "keys", "keys": "cmd+f" }, { "kind": "wait", "ms": 250 }, { "kind": "type", "text": "Florida" }, { "kind": "keys", "keys": "enter" }] },
+        { "text": "Pilot, search for Florida", "app": "Music", "actions": [{ "kind": "keys", "keys": "cmd+f" }, { "kind": "wait", "ms": 250 }, { "kind": "type", "text": "Florida" }, { "kind": "keys", "keys": "enter" }] },
+        { "text": "Pilot, play Florida on Apple Music", "actions": [{ "kind": "openApp", "app": "Music" }, { "kind": "playMusic", "query": "Florida" }], "why": "\"play X\" plays in Music, and \"apple music\" is the Music app; searching YouTube and plain \"play\" are unchanged" },
+        { "text": "Pilot, play Florida in Music", "app": "Google Chrome", "actions": [{ "kind": "openApp", "app": "Music" }, { "kind": "playMusic", "query": "Florida" }] },
+        { "text": "Pilot, play Florida on music", "actions": [{ "kind": "openApp", "app": "Music" }, { "kind": "playMusic", "query": "Florida" }] },
+        { "text": "Pilot, play Florida", "app": "Music", "actions": [{ "kind": "playMusic", "query": "Florida" }] },
+        { "text": "Pilot, play the song Florida on Apple Music", "actions": [{ "kind": "openApp", "app": "Music" }, { "kind": "playMusic", "query": "the song Florida" }] },
+        { "text": "Pilot, play", "app": "Music", "actions": [{ "kind": "media", "key": "play" }] },
+        { "text": "Pilot, pause", "app": "Music", "actions": [{ "kind": "media", "key": "pause" }] },
+        { "text": "Pilot, play lofi beats on YouTube", "app": "Music", "actions": [{ "kind": "openURL", "url": "https://www.youtube.com/results?search_query=lofi%20beats" }] },
+        { "text": "Pilot, search for Florida on Apple Music", "actions": [{ "kind": "openApp", "app": "Music" }, { "kind": "keys", "keys": "cmd+f" }, { "kind": "wait", "ms": 250 }, { "kind": "type", "text": "Florida" }, { "kind": "keys", "keys": "enter" }] },
+        { "text": "Pilot, open Apple Music", "actions": [{ "kind": "openApp", "app": "Music" }] },
+        { "text": "Pilot, open finder, search for report", "actions": [{ "kind": "openApp", "app": "Finder" }, { "kind": "keys", "keys": "cmd+f" }, { "kind": "wait", "ms": 150 }, { "kind": "type", "text": "report" }] },
+        { "text": "Pilot, open chrome, ask claude what is jazz", "actions": [{ "kind": "openApp", "app": "Google Chrome" }, { "kind": "openApp", "app": "Claude" }, { "kind": "keys", "keys": "cmd+n" }, { "kind": "wait", "ms": 600 }, { "kind": "type", "text": "what is jazz" }, { "kind": "wait", "ms": 100 }, { "kind": "keys", "keys": "enter" }] },
+        { "text": "Pilot, open chrome, open claude", "actions": [{ "kind": "openApp", "app": "Google Chrome" }, { "kind": "openApp", "app": "Claude" }] },
+        { "text": "Pilot, can you open OBS Studio?", "actions": [{ "kind": "openApp", "app": "OBS" }] },
+        { "text": "Pilot, open numbers", "actions": [{ "kind": "openApp", "app": "Numbers Creator Studio" }] },
+        { "text": "Pilot, show numbers.", "actions": [{ "kind": "numbers", "show": true }] }
+      ]
+    },
+    {
+      "name": "misc",
+      "cases": [
+        { "text": "Pilot, pause the music", "actions": [{ "kind": "media", "key": "pause" }] },
+        { "text": "Pilot, pause the video.", "actions": [{ "kind": "media", "key": "pause" }] },
+        { "text": "Pilot, resume video", "actions": [{ "kind": "media", "key": "play" }] },
+        { "text": "Pilot, play video", "actions": [{ "kind": "media", "key": "play" }] },
+        { "text": "Pilot, stop the video", "actions": [{ "kind": "media", "key": "pause" }] },
+        { "text": "Pilot, play", "actions": [{ "kind": "media", "key": "play" }] },
+        { "text": "Pilot, play pause", "actions": [{ "kind": "media", "key": "playPause" }] },
+        { "text": "Pilot, show number", "actions": [{ "kind": "numbers", "show": true }] },
+        { "text": "Pilot, hide number", "actions": [{ "kind": "numbers", "show": false }] },
+        { "text": "Pilot, open Bluetooth", "actions": [{ "kind": "openURL", "url": "x-apple.systempreferences:com.apple.BluetoothSettings" }] },
+        { "text": "Pilot, open Wi-Fi", "actions": [{ "kind": "openURL", "url": "x-apple.systempreferences:com.apple.wifi-settings-extension" }] },
+        { "text": "Pilot, open network settings", "actions": [{ "kind": "openURL", "url": "x-apple.systempreferences:com.apple.Network-Settings.extension" }] },
+        { "text": "Pilot, open Spotlight", "actions": [{ "kind": "keys", "keys": "cmd+space" }] },
+        { "text": "Pilot, turn up the volume", "actions": [{ "kind": "media", "key": "volumeUp" }] },
+        { "text": "Pilot, switch back", "actions": [{ "kind": "previousApp" }] },
+        { "text": "Pilot, type hello, how are you", "actions": [{ "kind": "type", "text": "hello, how are you" }] },
+        { "text": "Pilot, search for the best pizza", "app": "Google Chrome", "actions": [{ "kind": "keys", "keys": "cmd+l" }, { "kind": "type", "text": "the best pizza" }, { "kind": "keys", "keys": "enter" }] },
+        { "text": "Pilot, study mode", "actions": [{ "kind": "openApp", "app": "Google Chrome" }, { "kind": "keys", "keys": "cmd+t" }, { "kind": "openApp", "app": "Claude" }, { "kind": "keys", "keys": "cmd+n" }] },
+        { "text": "Pilot, can you reduce the volume?", "actions": [{ "kind": "media", "key": "volumeDown" }] },
+        { "text": "Pilot, open a fresh tab", "app": "Google Chrome", "actions": null, "suggestion": "new tab", "why": "a miss comes with the closest phrase" },
+        { "text": "Pilot, open blorp", "actions": null, "suggestion": "open {app}", "why": "of equally close phrases, the one that adds least; it used to say \"open privacy settings\"" }
+      ]
+    },
+    {
+      "name": "menu items of the current app (rule 8): only after every rule misses, exact titles only",
+      "cases": [
+        { "text": "Pilot, duplicate the tab.", "app": "Google Chrome", "actions": [{ "kind": "menu", "app": "Google Chrome", "path": ["Tab", "Duplicate Tab"] }] },
+        { "text": "Pilot, export as PDF", "app": "Google Chrome", "actions": [{ "kind": "menu", "app": "Google Chrome", "path": ["File", "Export as PDF…"] }] },
+        { "text": "Pilot, view source", "app": "Google Chrome", "actions": [{ "kind": "menu", "app": "Google Chrome", "path": ["View", "Developer", "View Source"] }] },
+        { "text": "Pilot, bookmarks and lists", "app": "Google Chrome", "actions": [{ "kind": "menu", "app": "Google Chrome", "path": ["Bookmarks", "Bookmarks & Lists"] }] },
+        { "text": "Pilot, open chrome, duplicate tab", "app": "Finder", "actions": [{ "kind": "openApp", "app": "Google Chrome" }, { "kind": "menu", "app": "Google Chrome", "path": ["Tab", "Duplicate Tab"] }] },
+        { "text": "Pilot, new tab", "app": "Google Chrome", "actions": [{ "kind": "keys", "keys": "cmd+t" }] },
+        { "text": "Pilot, type hello, duplicate tab", "app": "Google Chrome", "actions": [{ "kind": "type", "text": "hello, duplicate tab" }] },
+        { "text": "Pilot, duplicate", "app": "Google Chrome", "actions": null },
+        { "text": "Pilot, duplicate tab", "app": "Finder", "actions": null },
+        { "text": "Pilot programs are useful.", "app": "Google Chrome", "actions": null }
+      ]
+    },
+    {
+      "name": "click by name (1b): the target is normalised; literal phrases still win",
+      "cases": [
+        { "text": "Pilot, click Sign in", "actions": [{ "kind": "click", "target": "sign in" }] },
+        { "text": "Pilot, click on the Send button.", "actions": [{ "kind": "click", "target": "send button" }] },
+        { "text": "Pilot, tap Downloads", "actions": [{ "kind": "click", "target": "downloads" }] },
+        { "text": "Pilot, choose English", "actions": [{ "kind": "click", "target": "english" }] },
+        { "text": "Pilot, press play", "actions": [{ "kind": "click", "target": "play" }] },
+        { "text": "Pilot, click send in WhatsApp", "actions": [{ "kind": "openApp", "app": "WhatsApp" }, { "kind": "click", "target": "send" }] },
+        { "text": "Pilot, click sign in, then scroll down", "actions": [{ "kind": "click", "target": "sign in" }, { "kind": "scroll", "direction": "down", "amount": 6 }] },
+        { "text": "Pilot, press enter", "actions": [{ "kind": "keys", "keys": "enter" }] },
+        { "text": "Pilot, press the enter key", "actions": [{ "kind": "keys", "keys": "enter" }] },
+        { "text": "Pilot, press escape", "actions": [{ "kind": "keys", "keys": "esc" }] },
+        { "text": "Pilot, select all", "actions": [{ "kind": "keys", "keys": "cmd+a" }] },
+        { "text": "Pilot, select everything", "actions": [{ "kind": "keys", "keys": "cmd+a" }] }
+      ]
+    },
+    {
+      "name": "select, copy, cut and delete (31 Oct): keyboard edits work anywhere and chain",
+      "cases": [
+        { "text": "Pilot, select word", "actions": [{ "kind": "keys", "keys": "opt+shift+left" }] },
+        { "text": "Pilot, select the last word", "actions": [{ "kind": "keys", "keys": "opt+shift+left" }] },
+        { "text": "Pilot, select last 3 words", "actions": [{ "kind": "keys", "keys": "opt+shift+left" }, { "kind": "keys", "keys": "opt+shift+left" }, { "kind": "keys", "keys": "opt+shift+left" }] },
+        { "text": "Pilot, select the last three words, cut", "actions": [{ "kind": "keys", "keys": "opt+shift+left" }, { "kind": "keys", "keys": "opt+shift+left" }, { "kind": "keys", "keys": "opt+shift+left" }, { "kind": "keys", "keys": "cmd+x" }] },
+        { "text": "Pilot, select line", "actions": [{ "kind": "keys", "keys": "cmd+left" }, { "kind": "keys", "keys": "cmd+shift+right" }] },
+        { "text": "Pilot, select to the start of the line", "actions": [{ "kind": "keys", "keys": "cmd+shift+left" }] },
+        { "text": "Pilot, select to end of line", "actions": [{ "kind": "keys", "keys": "cmd+shift+right" }] },
+        { "text": "Pilot, select paragraph", "actions": [{ "kind": "keys", "keys": "opt+up" }, { "kind": "keys", "keys": "opt+shift+down" }] },
+        { "text": "Pilot, cut", "actions": [{ "kind": "keys", "keys": "cmd+x" }] },
+        { "text": "Pilot, cut that", "actions": [{ "kind": "keys", "keys": "cmd+x" }] },
+        { "text": "Pilot, cut it", "actions": [{ "kind": "keys", "keys": "cmd+x" }] },
+        { "text": "Pilot, copy that", "actions": [{ "kind": "keys", "keys": "cmd+c" }] },
+        { "text": "Pilot, copy", "actions": [{ "kind": "keys", "keys": "cmd+c" }] },
+        { "text": "Pilot, delete that", "actions": [{ "kind": "keys", "keys": "delete" }] },
+        { "text": "Pilot, delete it", "actions": [{ "kind": "keys", "keys": "delete" }] },
+        { "text": "Pilot, delete selection", "actions": [{ "kind": "keys", "keys": "delete" }] },
+        { "text": "Pilot, delete word", "actions": [{ "kind": "keys", "keys": "opt+delete" }] },
+        { "text": "Pilot, delete the last 2 words", "actions": [{ "kind": "keys", "keys": "opt+delete" }, { "kind": "keys", "keys": "opt+delete" }] },
+        { "text": "Pilot, delete line", "actions": [{ "kind": "keys", "keys": "cmd+delete" }] },
+        { "text": "Pilot, redo", "actions": [{ "kind": "keys", "keys": "cmd+shift+z" }] },
+        { "text": "Pilot, undo", "actions": [{ "kind": "keys", "keys": "cmd+z" }] },
+        { "text": "Pilot, paste", "actions": [{ "kind": "keys", "keys": "cmd+v" }] },
+        { "text": "Pilot, take a screenshot", "actions": [{ "kind": "keys", "keys": "cmd+shift+3" }] },
+        { "text": "Pilot, paste the screenshot", "actions": [{ "kind": "pasteScreenshot" }], "why": "the latest one; plain \"paste\" is still your clipboard" },
+        { "text": "Pilot, paste my last screenshot", "actions": [{ "kind": "pasteScreenshot" }] },
+        { "text": "Pilot, take a screenshot, paste the screenshot", "actions": [{ "kind": "keys", "keys": "cmd+shift+3" }, { "kind": "pasteScreenshot" }] },
+        { "text": "Pilot, paste it", "actions": [{ "kind": "keys", "keys": "cmd+v" }] },
+        { "text": "Pilot, upload the screenshot", "actions": [{ "kind": "uploadScreenshot" }] },
+        { "text": "Pilot, remove the screenshot", "actions": [{ "kind": "click", "target": "remove image" }] },
+        { "text": "Pilot, delete the screenshot", "actions": [{ "kind": "click", "target": "remove image" }] },
+        { "text": "Pilot, remove the uploaded image", "actions": [{ "kind": "click", "target": "remove image" }] },
+        { "text": "Pilot, select the screenshot", "actions": [{ "kind": "uploadScreenshot" }] },
+        { "text": "Pilot, take a screenshot, click Add images, upload the screenshot", "actions": [{ "kind": "keys", "keys": "cmd+shift+3" }, { "kind": "click", "target": "add images" }, { "kind": "uploadScreenshot" }] }
+      ]
+    },
+    {
+      "name": "links: by name like click (a badge number while numbers are up); the page address in Chrome",
+      "cases": [
+        { "text": "Pilot, copy link Docs", "actions": [{ "kind": "copyLink", "target": "docs" }] },
+        { "text": "Pilot, copy the Docs link", "actions": [{ "kind": "copyLink", "target": "docs" }] },
+        { "text": "Pilot, copy link 2", "actions": [{ "kind": "copyLink", "target": "2" }] },
+        { "text": "Pilot, copy link number two", "actions": [{ "kind": "copyLink", "target": "2" }] },
+        { "text": "Pilot, copy page link", "app": "Google Chrome", "actions": [{ "kind": "keys", "keys": "cmd+l" }, { "kind": "keys", "keys": "cmd+c" }, { "kind": "wait", "ms": 100 }, { "kind": "keys", "keys": "esc" }] },
+        { "text": "Pilot, copy this link", "app": "Google Chrome", "actions": [{ "kind": "keys", "keys": "cmd+l" }, { "kind": "keys", "keys": "cmd+c" }, { "kind": "wait", "ms": 100 }, { "kind": "keys", "keys": "esc" }] },
+        { "text": "Pilot, copy the URL", "app": "Google Chrome", "actions": [{ "kind": "keys", "keys": "cmd+l" }, { "kind": "keys", "keys": "cmd+c" }, { "kind": "wait", "ms": 100 }, { "kind": "keys", "keys": "esc" }] }
+      ]
+    },
+    {
+      "name": "a phrase in the focused text field; \"select X\" outside one is still a click",
+      "cases": [
+        { "text": "Pilot, select hello world", "actions": [{ "kind": "selectText", "phrase": "hello world", "op": "select", "click": "hello world" }] },
+        { "text": "Pilot, select Downloads", "actions": [{ "kind": "selectText", "phrase": "Downloads", "op": "select", "click": "downloads" }] },
+        { "text": "Pilot, select 3", "actions": [{ "kind": "selectText", "phrase": "3", "op": "select", "click": "3" }] },
+        { "text": "Pilot, delete the quick brown fox", "actions": [{ "kind": "selectText", "phrase": "the quick brown fox", "op": "delete", "click": "quick brown fox" }] },
+        { "text": "Pilot, cut see you soon", "actions": [{ "kind": "selectText", "phrase": "see you soon", "op": "cut", "click": "see you soon" }] },
+        { "text": "Pilot, copy my address", "actions": [{ "kind": "selectText", "phrase": "my address", "op": "copy", "click": "address" }] },
+        { "text": "Pilot, select all", "actions": [{ "kind": "keys", "keys": "cmd+a" }] }
+      ]
+    },
+    {
+      "name": "show numbers (1c): numbers go to click as digits; \"close/hide numbers\" never touches the Numbers app",
+      "cases": [
+        { "text": "Pilot, show labels", "actions": [{ "kind": "numbers", "show": true }] },
+        { "text": "Pilot, hide numbers", "actions": [{ "kind": "numbers", "show": false }] },
+        { "text": "Pilot, close numbers", "actions": [{ "kind": "numbers", "show": false }] },
+        { "text": "Pilot, click 12", "actions": [{ "kind": "click", "target": "12" }] },
+        { "text": "Pilot, click twelve", "actions": [{ "kind": "click", "target": "12" }] },
+        { "text": "Pilot, number 7", "actions": [{ "kind": "click", "target": "7" }] },
+        { "text": "Pilot, click number twenty-one", "actions": [{ "kind": "click", "target": "21" }] },
+        { "text": "Pilot, click a hundred and five", "actions": [{ "kind": "click", "target": "105" }] },
+        { "text": "Pilot, click #3.", "actions": [{ "kind": "click", "target": "3" }] },
+        { "text": "Pilot, show numbers, click 4", "actions": [{ "kind": "numbers", "show": true }, { "kind": "click", "target": "4" }] },
+        { "text": "Pilot, click the second one", "actions": [{ "kind": "click", "target": "second one" }], "why": "after a tie, just the tied matches have numbers; Hands reads these while badges are up" },
+        { "text": "Pilot, click the last one", "actions": [{ "kind": "click", "target": "last one" }] },
+        { "text": "Pilot, click the first one.", "actions": [{ "kind": "click", "target": "first one" }] }
+      ]
+    },
+    {
+      "name": "no hands: wake word on/off, dictation",
+      "cases": [
+        { "text": "Pilot, start listening.", "actions": [{ "kind": "listen", "on": true }] },
+        { "text": "Pilot, stop listening", "actions": [{ "kind": "listen", "on": false }] },
+        { "text": "start listening", "trigger": false, "actions": [{ "kind": "listen", "on": true }] },
+        { "text": "Pilot, dictate", "actions": [{ "kind": "dictate" }] },
+        { "text": "Dictate.", "trigger": false, "actions": [{ "kind": "dictate" }] },
+        { "text": "Pilot, start dictation", "actions": [{ "kind": "dictate" }] },
+        { "text": "Pilot scroll right across space", "actions": [{ "kind": "keys", "keys": "ctrl+right" }], "why": "Wispr's text without punctuation" },
+        { "text": "Pilot dictate", "actions": [{ "kind": "dictate" }] },
+        { "text": "Pilot open Chrome then new tab", "actions": [{ "kind": "openApp", "app": "Google Chrome" }, { "kind": "keys", "keys": "cmd+t" }] },
+        { "text": "Pilot open Chrome new tab", "actions": [{ "kind": "openApp", "app": "Google Chrome" }, { "kind": "keys", "keys": "cmd+t" }] }
+      ]
+    },
+    {
+      "name": "teaching (rule 1b): parsed before chain splitting; taught phrases then match like macros",
+      "cases": [
+        { "text": "Pilot, when I say focus time, do open Notion, mute.", "plan": { "kind": "teach", "phrase": "focus time", "commands": ["open Notion", "mute"] } },
+        { "text": "Pilot, when I say \"good night,\" run lock screen", "plan": { "kind": "teach", "phrase": "good night", "commands": ["lock screen"] } },
+        { "text": "Pilot, when I say do not disturb, do mute", "plan": { "kind": "teach", "phrase": "do not disturb", "commands": ["mute"] } },
+        { "text": "Pilot, teach that: new tab", "plan": { "kind": "teach", "commands": ["new tab"] } },
+        { "text": "Pilot, that means open a new tab, then scroll down.", "plan": { "kind": "teach", "commands": ["open a new tab", "scroll down"] } },
+        { "text": "Pilot, forget focus time.", "plan": { "kind": "forget", "phrase": "focus time" } },
+        { "text": "Pilot, focus time", "actions": [{ "kind": "openApp", "app": "Time Machine" }] },
+        { "text": "focus time", "trigger": false, "typos": false, "actions": null, "why": "without typos it means nothing yet, so it's free to teach" },
+        { "text": "Pilot, focus time.", "taught": { "focus time": ["mute", "full screen"] }, "actions": [{ "kind": "media", "key": "mute" }, { "kind": "keys", "keys": "ctrl+cmd+f" }], "why": "once taught, it runs like a macro" }
+      ]
+    },
+    {
+      "name": "open anything by name (3): needs a file/folder word; known folders from any app; Settings panes",
+      "cases": [
+        { "text": "Pilot, open downloads", "app": "Google Chrome", "actions": [{ "kind": "openFile", "name": "/Users/me/Downloads", "folder": true, "reveal": false }] },
+        { "text": "Pilot, open the downloads folder", "actions": [{ "kind": "openFile", "name": "/Users/me/Downloads", "folder": true, "reveal": false }] },
+        { "text": "Pilot, open downloads", "app": "Finder", "actions": [{ "kind": "keys", "keys": "cmd+opt+l" }] },
+        { "text": "Pilot, open home folder", "actions": [{ "kind": "openFile", "name": "/Users/me", "folder": true, "reveal": false }] },
+        { "text": "Pilot, open file my resume", "actions": [{ "kind": "openFile", "name": "resume", "folder": false, "reveal": false }] },
+        { "text": "Pilot, open the hackathon folder", "actions": [{ "kind": "openFile", "name": "hackathon", "folder": true, "reveal": false }] },
+        { "text": "Pilot, show resume.pdf in Finder", "actions": [{ "kind": "openFile", "name": "resume.pdf", "folder": false, "reveal": true }] },
+        { "text": "Pilot, find file budget 2026", "actions": [{ "kind": "openFile", "name": "budget 2026", "folder": false, "reveal": false }] },
+        { "text": "Pilot, open file report", "app": "Visual Studio Code", "actions": [{ "kind": "keys", "keys": "cmd+p" }, { "kind": "wait", "ms": 200 }, { "kind": "type", "text": "report" }] },
+        { "text": "Pilot, open resume", "actions": null },
+        { "text": "Pilot, open bluetooth settings", "actions": [{ "kind": "openURL", "url": "x-apple.systempreferences:com.apple.BluetoothSettings" }] },
+        { "text": "Pilot, Wi-Fi settings.", "actions": [{ "kind": "openURL", "url": "x-apple.systempreferences:com.apple.wifi-settings-extension" }] },
+        { "text": "Pilot, open privacy and security settings", "actions": [{ "kind": "openURL", "url": "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension" }] },
+        { "text": "Pilot, open settings", "actions": [{ "kind": "openApp", "app": "System Settings" }] }
+      ]
+    },
+    {
+      "name": "selected text (4): \"this\" is a filler, so free text needs a real word; {selection} is filled in at run time",
+      "cases": [
+        { "text": "Pilot, search this", "actions": [{ "kind": "openURL", "url": "https://www.google.com/search?q={selection}" }], "why": "\"this\" is a small word, so it isn't a search for \"this\"; Hands fills in {selection}" },
+        { "text": "Pilot, search this.", "app": "Google Chrome", "actions": [{ "kind": "openURL", "url": "https://www.google.com/search?q={selection}" }] },
+        { "text": "Pilot, google this", "app": "Visual Studio Code", "actions": [{ "kind": "openURL", "url": "https://www.google.com/search?q={selection}" }] },
+        { "text": "Pilot, translate this", "actions": [{ "kind": "openURL", "url": "https://translate.google.com/?sl=auto&tl=en&text={selection}&op=translate" }] },
+        { "text": "Pilot, define this", "actions": [{ "kind": "openURL", "url": "dict://{selection}" }] },
+        { "text": "Pilot, what does this mean?", "actions": [{ "kind": "openURL", "url": "dict://{selection}" }] },
+        { "text": "Pilot, ask Claude about this", "actions": [{ "kind": "openApp", "app": "Claude" }, { "kind": "keys", "keys": "cmd+n" }, { "kind": "wait", "ms": 600 }, { "kind": "type", "text": "{selection}" }, { "kind": "wait", "ms": 100 }, { "kind": "keys", "keys": "enter" }] },
+        { "text": "Pilot, ask Claude about this", "app": "Claude", "actions": [{ "kind": "openApp", "app": "Claude" }, { "kind": "keys", "keys": "cmd+n" }, { "kind": "wait", "ms": 600 }, { "kind": "type", "text": "{selection}" }, { "kind": "wait", "ms": 100 }, { "kind": "keys", "keys": "enter" }] },
+        { "text": "Pilot, ask Claude about black holes", "actions": [{ "kind": "openApp", "app": "Claude" }, { "kind": "keys", "keys": "cmd+n" }, { "kind": "wait", "ms": 600 }, { "kind": "type", "text": "black holes" }, { "kind": "wait", "ms": 100 }, { "kind": "keys", "keys": "enter" }] },
+        { "text": "Pilot, search for this week's news", "app": "Google Chrome", "actions": [{ "kind": "keys", "keys": "cmd+l" }, { "kind": "type", "text": "this week's news" }, { "kind": "keys", "keys": "enter" }] },
+        { "text": "Pilot, type the", "actions": null }
+      ]
+    },
+    {
+      "name": "wake word (30 Oct): only Wispr's text runs, never Apple's words; a leading \"Pilot\" Wispr caught is dropped",
+      "cases": [
+        { "text": "Open Chrome, new tab, search for Docker networking.", "wake": true, "actions": [{ "kind": "openApp", "app": "Google Chrome" }, { "kind": "keys", "keys": "cmd+t" }, { "kind": "keys", "keys": "cmd+l" }, { "kind": "type", "text": "Docker networking" }, { "kind": "keys", "keys": "enter" }] },
+        { "text": "Pilot, open Chrome.", "wake": true, "actions": [{ "kind": "openApp", "app": "Google Chrome" }] },
+        { "text": "pilot open chrome", "wake": true, "actions": [{ "kind": "openApp", "app": "Google Chrome" }] },
+        { "text": "Scroll right across space.", "wake": true, "actions": [{ "kind": "keys", "keys": "ctrl+right" }] },
+        { "text": "Dictate.", "wake": true, "actions": [{ "kind": "dictate" }] },
+        { "text": "Rome.", "wake": true, "actions": null },
+        { "text": "Pilots are great", "wake": true, "plan": { "kind": "unmatched", "segment": "Pilots are great" }, "why": "\"Pilots\" isn't the name, so nothing is cut off" }
+      ]
+    },
+    {
+      "name": "a comma before \"and\" (Wispr writes one in a list of three)",
+      "cases": [
+        { "text": "Pilot, open Chrome, new tab, and search for Docker networking.", "actions": [{ "kind": "openApp", "app": "Google Chrome" }, { "kind": "keys", "keys": "cmd+t" }, { "kind": "keys", "keys": "cmd+l" }, { "kind": "type", "text": "Docker networking" }, { "kind": "keys", "keys": "enter" }] },
+        { "text": "Pilot, open Chrome, and open a new tab", "actions": [{ "kind": "openApp", "app": "Google Chrome" }, { "kind": "keys", "keys": "cmd+t" }] },
+        { "text": "Pilot, search for salt, and pepper", "app": "Google Chrome", "actions": [{ "kind": "keys", "keys": "cmd+l" }, { "kind": "type", "text": "salt, and pepper" }, { "kind": "keys", "keys": "enter" }] }
+      ]
+    },
+    {
+      "name": "readback: words Pilot used in capitals, > what its hands do, | between parts, ? before a part it missed",
+      "cases": [
+        { "text": "Pilot, can you open Chrome, new tab, and search for the best pizza", "readback": "can you OPEN CHROME > Google Chrome | NEW TAB > ⌘T | and SEARCH FOR THE BEST PIZZA > ⌘L > 'the best pizza' > ↩" },
+        { "text": "Pilot, study mode", "readback": "STUDY MODE > Google Chrome > ⌘T > Claude > ⌘N" },
+        { "text": "Pilot, open Chrome, blorp the thing, new tab", "readback": "OPEN CHROME | ?BLORP the THING | NEW TAB" },
+        { "text": "Pilot, select the last 3 words", "readback": "SELECT the LAST 3 WORDS > ⌥⇧←x3" },
+        { "text": "Pilot, type hello, how are you", "readback": "TYPE HELLO HOW ARE YOU > 'hello, how are you'" },
+        { "text": "Pilot, click on the Send button", "readback": "CLICK ON the SEND BUTTON > clicks “send button”" },
+        { "text": "Pilot, thank you", "readback": "?thank you" },
+        { "text": "Pilot, when I say focus time, do mute", "readback": "WHEN I SAY FOCUS TIME, DO MUTE" },
+        { "text": "I built it for fun.", "readback": "" }
+      ]
+    },
+    {
+      "name": "letters beyond a to z",
+      "cases": [
+        { "text": "Pilot, search YouTube for café crème", "actions": [{ "kind": "openURL", "url": "https://www.youtube.com/results?search_query=caf%C3%A9%20cr%C3%A8me" }], "why": "the website's port left accents unencoded until 25 Dec" },
+        { "text": "Pilot, search YouTube for नमस्ते", "actions": [{ "kind": "openURL", "url": "https://www.youtube.com/results?search_query=%E0%A4%A8%E0%A4%AE%E0%A4%B8%E0%A5%8D%E0%A4%A4%E0%A5%87" }] },
+        { "text": "Pilot, click తెలుగు", "actions": [{ "kind": "click", "target": "తెలుగు" }], "why": "a name in Telugu keeps its vowel signs; the port dropped them (real command)" },
+        { "text": "Pilot, type 日本語 テスト", "actions": [{ "kind": "type", "text": "日本語 テスト" }] },
+        { "text": "Pilot, open İstanbul", "actions": null },
+        { "text": "“Pilot, open Chrome.”", "actions": [{ "kind": "openApp", "app": "Google Chrome" }], "why": "curly quotes around the whole sentence" },
+        { "text": "PILOT, OPEN CHROME", "actions": [{ "kind": "openApp", "app": "Google Chrome" }] },
+        { "text": "Pilot, type 👍 great", "actions": [{ "kind": "type", "text": "great" }], "why": "known limit: a word with no letter or number in it is dropped" }
+      ]
+    },
+    {
+      "name": "nothing, or nearly nothing",
+      "cases": [
+        { "text": "", "plan": { "kind": "notForPilot" } },
+        { "text": "", "trigger": false, "actions": null, "readback": "" },
+        { "text": "Pilot.", "actions": null, "readback": "" },
+        { "text": "Pilot, ?!", "actions": null },
+        { "text": "and", "trigger": false, "actions": null, "readback": "?AND" },
+        { "text": "open", "trigger": false, "actions": null },
+        { "text": "in Chrome", "trigger": false, "actions": null, "readback": "?IN CHROME" }
+      ]
+    },
+    {
+      "name": "text that looks like something else stays text",
+      "cases": [
+        { "text": "Pilot, search YouTube for a&b=c#d", "actions": [{ "kind": "openURL", "url": "https://www.youtube.com/results?search_query=a%26b%3Dc%23d" }], "why": "it can't add to the address" },
+        { "text": "Pilot, search YouTube for C++ and 100% wool", "actions": [{ "kind": "openURL", "url": "https://www.youtube.com/results?search_query=C%2B%2B%20and%20100%25%20wool" }] },
+        { "text": "Pilot, search YouTube for {query}", "actions": [{ "kind": "openURL", "url": "https://www.youtube.com/results?search_query=%7Bquery%7D" }], "why": "a slot's name isn't filled in twice" },
+        { "text": "Pilot, type {text} and {selection}s", "actions": [{ "kind": "type", "text": "{text} and {selection}s" }] },
+        { "text": "Pilot, play Flo\"rida on Apple Music", "actions": [{ "kind": "openApp", "app": "Music" }, { "kind": "playMusic", "query": "Flo\"rida" }], "why": "Hands escapes the quote before AppleScript sees it" },
+        { "text": "Pilot, type \"quit Chrome\"", "actions": [{ "kind": "type", "text": "quit Chrome" }], "why": "quotes around words are Wispr's, not part of the text" },
+        { "text": "Pilot, open file budget/2026", "actions": [{ "kind": "openFile", "name": "budget/2026", "folder": false, "reveal": false }], "why": "a name for Spotlight to look up" },
+        { "text": "open file /etc/hosts", "trigger": false, "actions": [{ "kind": "openFile", "name": "/etc/hosts", "folder": false, "reveal": false }], "why": "a full path is opened as it is" },
+        { "text": "Pilot, open x-apple.systempreferences:com.apple.evil", "actions": null, "why": "only commands.json can open a link that isn't https" },
+        { "text": "Pilot, open file://etc", "actions": null }
+      ]
+    }
+  ]
+}

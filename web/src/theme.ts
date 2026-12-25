@@ -21,9 +21,6 @@ function read(): Theme {
 function apply() {
   const light = choice === 'light' || (choice === 'system' && prefersLight.matches);
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
-  document
-    .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', light ? '#f4f0e8' : '#08090b');
 }
 
 prefersLight.addEventListener('change', apply); // only changes anything while the choice is "system"

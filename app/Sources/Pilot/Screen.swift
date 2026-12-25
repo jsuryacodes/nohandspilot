@@ -159,6 +159,26 @@ enum Screen {
         }
         let all = link ? elements(of: app, text: false).filter { $0.role == "AXLink" } : elements(of: app, text: true)
             + DispatchQueue.main.sync { menus(of: front) }.map { Element(el: nil, menu: $0, role: "AXMenuItem", name: $0.last ?? "", frame: .zero) }
+        let hits = matches(target, in: all)
+        Log.debug("\(link ? "Copy link" : "Click") \"\(target)\" in \(front): " + (hits.isEmpty ? "no match" : hits.map { "\($0.role) \"\($0.name)\"" }.joined(separator: ", ")))
+        guard let hit = hits.first else { return "Couldn’t find \(link ? "a link called " : "")“\(target)” on screen. Say “show numbers” to pick it." }
+        if hits.count > 1 {
+            // a tie: number just those, in reading order, and let you pick. Menu items have no frame to badge.
+            let tied = hits.filter { $0.menu == nil }.sorted(by: readingOrder)
+            guard tied.count > 1 else { return "\(hits.count) menu items match “\(target)”. Say its full name, or “show numbers”." }
+            DispatchQueue.main.sync { NumberOverlay.shared.show(tied, pid: app.processIdentifier) }
+            note = "\(tied.count) things called “\(hit.name)”. Say " + (tied.count == 2 ? "“\(verb) 1” or “\(verb) 2”" : "“\(verb) 1” to “\(verb) \(tied.count)”")
+            return nil
+        }
+        if link { return copyURL(hit, note: &note) }
+        note = "Clicked \"\(hit.name)\""
+        return press(hit, app: front)
+    }
+
+    /// What "click <target>" could mean, best first tier only: the exact name, then names starting with it, then names with
+    /// all its words; the window before menus, controls before plain text. More than one is a tie. "The send button"
+    /// also looks for "send".
+    static func matches(_ target: String, in all: [Element]) -> [Element] {
         let named = all.map { (e: $0, n: normalize($0.name)) }.filter { !$0.n.isEmpty }
         func best(_ t: String) -> [Element] {
             let words = Set(t.split(separator: " "))
@@ -176,23 +196,9 @@ enum Screen {
                 if !kept.contains(where: { e.menu == nil ? $0.frame.contains(center) : $0.menu == e.menu }) { kept.append(e) }
             }
         }
-        var hits = best(target)
-        if hits.isEmpty, let r = target.range(of: " (button|link|tab|icon|field|box|checkbox|option)$", options: .regularExpression) {
-            hits = best(String(target[..<r.lowerBound]))   // "the send button"
-        }
-        Log.debug("\(link ? "Copy link" : "Click") \"\(target)\" in \(front): " + (hits.isEmpty ? "no match" : hits.map { "\($0.role) \"\($0.name)\"" }.joined(separator: ", ")))
-        guard let hit = hits.first else { return "Couldn't find \(link ? "a link " : "")\"\(target)\" on screen" }
-        if hits.count > 1 {
-            // a tie: number just those, in reading order, and let you pick. Menu items have no frame to badge.
-            let tied = hits.filter { $0.menu == nil }.sorted(by: readingOrder)
-            guard tied.count > 1 else { return "\(hits.count) matches for \"\(target)\". Say \"show numbers\"" }
-            DispatchQueue.main.sync { NumberOverlay.shared.show(tied, pid: app.processIdentifier) }
-            note = "\(tied.count) × \"\(hit.name)\": say " + (tied.count == 2 ? "\"\(verb) 1\" or \"\(verb) 2\"" : "\"\(verb) 1\" to \"\(verb) \(tied.count)\"")
-            return nil
-        }
-        if link { return copyURL(hit, note: &note) }
-        note = "Clicked \"\(hit.name)\""
-        return press(hit, app: front)
+        let hits = best(target)
+        guard hits.isEmpty, let r = target.range(of: " (button|link|tab|icon|field|box|checkbox|option)$", options: .regularExpression) else { return hits }
+        return best(String(target[..<r.lowerBound]))
     }
 
     /// A link's address (AXURL) to the clipboard.
@@ -283,13 +289,14 @@ enum Screen {
             }
         guard !els.isEmpty else { return "Nothing to number in \(appName(app) ?? "this app")" }
         DispatchQueue.main.sync { NumberOverlay.shared.show(els, pid: app.processIdentifier) }
-        note = "\(els.count) numbers. Say \"click\" and a number"
+        note = "\(els.count) numbers. Say “click” and a number"
         return nil
     }
 
     /// AXPress when the element supports it, else a real click at its centre (text fields always: that focuses them).
     static func press(_ e: Element, app: String) -> String? {
         if let path = e.menu { return pressMenu(app, path) }
+        Ring.flash(e.frame)   // drawn on the main thread while this one presses
         if let el = e.el, !textInputs.contains(e.role), AXUIElementPerformAction(el, kAXPressAction as CFString) == .success { return nil }
         let p = CGPoint(x: e.frame.midX, y: e.frame.midY)
         for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
