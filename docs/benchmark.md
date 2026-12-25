@@ -16,10 +16,13 @@ version (tag `v1-hackathon-winner`) and through this one. Apple M2 Pro, macOS 26
 | | after | 343 | **0.064** | 0.121 | 0.169 | 0.310 | 0.465 |
 | All of them | before | 1,151 | 0.292 | 1.739 | 2.906 | 14.357 | 28.038 |
 | | after | 1,151 | **0.025** | 0.085 | 0.136 | 0.284 | 0.468 |
-| After a pause | before | 32 | 0.526 | 1.762 | 3.698 | 8.139 | 8.139 |
-| | after | 32 | **0.115** | 0.363 | 0.463 | 0.773 | 0.773 |
+| After a pause | before | 32 | 1.689 | 3.107 | 7.507 | 9.481 | 9.481 |
+| | after | 32 | **0.465** | 0.727 | 1.232 | 1.363 | 1.363 |
 
 Three runs of each, taking turns, so neither had the warmer machine. Each cell is the middle one of the three.
+
+The "after a pause" rows are the middle of four more rounds, taken later the same day. They depend on how far the processor has
+slowed down: an earlier session gave 0.526 before and 0.115 after. Both times the new one was about four times faster.
 
 "After a pause" is the closest to real use. The other rows are a hot loop, but by the time you speak a command the
 processor has slowed down and its caches are cold.

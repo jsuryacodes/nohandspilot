@@ -7,7 +7,7 @@ Newest first. Each entry matches a commit on `main`.
   command bar that shows what a sentence would do as you type, numbers, the menu, a phrasebook, Settings and a first-run
   guide. main.swift is split up, logs rotate, and `Pilot --render` draws every state.
 - **Website**: landing page, /try, 404 and phones, on the same Brain. The winning site is kept at /v1.
-- **Matcher** 13 times faster with the same plans on 30,155 inputs (docs/benchmark.md). One list of cases for both languages,
+- **Matcher** about 12 times faster in a loop, 4 after a pause, with the same plans on 30,155 inputs (docs/benchmark.md). One list of cases for both languages,
   35 app tests, 22 browser tests with accessibility checks, and CI.
 - **Fixed on the way:** a comma before "and" broke chains; "No Hands Pilot" could never take back a wake; hints after a miss
   were far-fetched; "Get it for Mac" led to an empty page.

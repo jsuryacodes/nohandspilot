@@ -119,8 +119,8 @@ Working out what a sentence means, on 1,151 real ones from my usage log (Apple M
 |---|---|---|
 | Sentences that ran, version that won | 0.269 | 2.601 |
 | Sentences that ran, now | **0.020** | 0.114 |
-| After a pause, as in real use, version that won | 0.526 | 3.698 |
-| After a pause, now | **0.115** | 0.463 |
+| After a pause, as in real use, version that won | 1.69 | 7.51 |
+| After a pause, now | **0.46** | 1.23 |
 
 Both versions make the same plan for all 30,155 test inputs except 13, where a comma before "and" used to break a chain.
 
