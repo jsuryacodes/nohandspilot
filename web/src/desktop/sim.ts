@@ -933,7 +933,11 @@ function click(d: Desk, target: string, link = false): Outcome {
   let hits = best(target);
   const suffix = / (button|link|tab|icon|field|box|checkbox|option)$/;
   if (!hits.length && suffix.test(target)) hits = best(target.replace(suffix, '')); // "the send button"
-  if (!hits.length) return fail(`Couldn't find ${link ? 'a link ' : ''}"${target}" on screen`);
+  if (!hits.length)
+    return fail(
+      `Couldn't find ${link ? 'a link ' : ''}"${target}" on screen` +
+        (link ? '' : '. Say "show numbers" to pick it'),
+    );
   if (hits.length > 1) {
     // a tie: number just those, in reading order, and let you pick
     const n = hits.length;

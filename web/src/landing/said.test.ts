@@ -2,7 +2,9 @@
 import { describe, expect, test } from 'vitest';
 import { brain, makeBrain } from '../brain/site';
 import { align, lineFor } from '../voice/line';
+import { activate, initial, runStep } from '../desktop/sim';
 import { pattern } from './match';
+import { phrases } from './phrases';
 import { JOURNEYS, SHOW, TAUGHT, TEACH, UNKNOWN } from './said';
 
 const plan = (text: string) => brain.plan(text, 'Google Chrome', { requireTrigger: false });
@@ -51,4 +53,21 @@ describe('the phrase a part matched, blanks filled in', () => {
     [JOURNEYS[2], ['open chrome, new tab, open claude, new chat']],
     [JOURNEYS[3], ['click on [send button]']],
   ])('%s', (text, expected) => expect(shown(text)).toEqual(expected));
+});
+
+describe('every phrase in the phrasebook can be pressed', () => {
+  const apps = [
+    undefined,
+    ...new Set(brain.config.commands.flatMap((c) => (c.app ? [c.app] : []))),
+  ];
+  test.each(apps.flatMap((a) => phrases(a)).map((p) => [p.say]))('%s', (say) => {
+    let desk = activate(initial, 'Finder');
+    const p = brain.plan(say, desk.front, { requireTrigger: false });
+    if (p.kind !== 'run') throw new Error(`${p.kind}: ${JSON.stringify(p)}`);
+    for (const step of p.steps) {
+      const r = runStep(desk, step);
+      expect(r.kind, r.line).not.toBe('error');
+      desk = r.desk;
+    }
+  });
 });

@@ -24,7 +24,7 @@ test.describe('/try', () => {
     ).toHaveAttribute('aria-current', 'page');
     // three parts, all done
     await expect(page.locator('.part[data-state="done"]')).toHaveCount(3);
-    await expect(page.getByText(/^Done\. Matched in/)).toBeVisible();
+    await expect(page.getByText(/^Done\. What next/)).toBeVisible();
   });
 
   test('you take over: a suggestion runs, and the demo never comes back', async ({ page }) => {
@@ -43,7 +43,7 @@ test.describe('/try', () => {
     await expect(parts.nth(1).locator('kbd')).toHaveText(['⌘', 'T']);
     // a word it skips is quiet, one it uses is loud
     await expect(parts.nth(0).getByText('please')).toHaveClass(/quiet/);
-    await expect(parts.nth(0).getByText('open')).toHaveClass(/loud/);
+    await expect(parts.nth(0).getByText('open', { exact: true })).toHaveClass(/loud/);
     await expect(chrome(page)).toHaveCount(0);
     await field(page).press('Enter');
     await expect(chrome(page).getByRole('button', { name: 'New Tab', exact: true })).toHaveCount(2);
@@ -81,12 +81,18 @@ test.describe('/try', () => {
 
   test('keyboard only: slash to start, Escape to clear', async ({ page }) => {
     await page.goto('/try?say=scroll+down');
-    await expect(page.getByText('No window to scroll')).toBeVisible();
+    await expect(page.getByText(/^Done/)).toBeVisible();
     await page.keyboard.press('/');
     await expect(field(page)).toBeFocused();
     await page.keyboard.type('new tab');
     await page.keyboard.press('Escape');
     await expect(field(page)).toHaveValue('');
+  });
+
+  test('what only a real Mac can do is never called done', async ({ page }) => {
+    await page.goto('/try?say=turn+up+the+volume');
+    await expect(page.getByText('That needs a real Mac, so nothing happened here')).toBeVisible();
+    await expect(page.locator('.part[data-state="mac"]')).toContainText('turns the volume up');
   });
 
   test('with reduced motion it still tells the whole story', async ({ page }) => {
@@ -97,6 +103,24 @@ test.describe('/try', () => {
 });
 
 test.describe('the front page', () => {
+  for (const [width, height] of [
+    [1280, 720],
+    [1440, 760],
+    [390, 844],
+  ])
+    test(`the demo plays at ${width} by ${height}, and stops the moment you ask`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      const parts = page.locator('.say').first().locator('.part');
+      await expect(parts.first()).toHaveAttribute('data-state', 'spoken', { timeout: 3000 });
+      await page.getByRole('button', { name: 'Stop the demo' }).click();
+      await expect(page.getByText('Your turn. Say something.')).toBeVisible({ timeout: 300 });
+      await field(page).fill('new');
+      await expect(parts.first()).toHaveAttribute('data-state', 'draft', { timeout: 300 });
+    });
+
   test('takes a sentence apart', async ({ page }) => {
     await page.goto('/');
     const how = page.locator('#how');

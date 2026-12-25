@@ -40,18 +40,17 @@ export function stroke(level: number[], width: number, height: number, min = 3):
   const half = level.map((v) => (min + Math.max(0, Math.min(1, v)) * (height - min)) / 2);
   const n = (v: number) => v.toFixed(1);
   // smooth: a curve through the midpoints between samples, along the top and back along the bottom
-  const edge = (sign: 1 | -1) => {
-    const ys = half.map((h) => mid + sign * h);
-    return ys.slice(0, -1).map((y, i) => {
-      const x = i * dx;
-      return [x, y, x + dx / 2, (y + ys[i + 1]) / 2] as const;
-    });
-  };
-  const top = edge(-1).map(([cx, cy, x, y]) => `Q${n(cx)} ${n(cy)} ${n(x)} ${n(y)}`);
-  const back = edge(1)
-    .reverse()
-    .map(([cx, cy, x, y]) => `L${n(x)} ${n(y)}Q${n(x)} ${n(y)} ${n(cx)} ${n(cy)}`);
-  return `M0 ${n(mid)}${top.join('')}L${n(width)} ${n(mid)}${back.join('')}Z`;
+  const curve = (points: [number, number][]) =>
+    points
+      .slice(0, -1)
+      .map(([x, y], i) => {
+        const [nx, ny] = points[i + 1];
+        return `Q${n(x)} ${n(y)} ${n((x + nx) / 2)} ${n((y + ny) / 2)}`;
+      })
+      .join('');
+  const top = half.map((h, i): [number, number] => [i * dx, mid - h]);
+  const bottom = half.map((h, i): [number, number] => [i * dx, mid + h]).reverse();
+  return `M0 ${n(mid)}${curve(top)}L${n(width)} ${n(mid)}${curve(bottom)}Z`;
 }
 
 /** Loudness as the eye reads it: speech sits close to its loudest most of the time, so the top is spread out. The

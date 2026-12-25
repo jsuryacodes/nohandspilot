@@ -14,12 +14,12 @@ export function GetIt() {
         <div className="grid grid-cols-1 gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
           <div>
             <h2 id="get-title" className="loud text-loud-1 text-balance">
-              <span className="quiet">Now put your</span> hands down
+              Now put your hands down
             </h2>
             <div className="mt-9 flex flex-wrap gap-3">
               <a
                 href={RELEASES_URL}
-                className="loud tongue-button bg-throat px-7 pb-4 pt-3 text-loud-3 text-mint hover:bg-throat-2"
+                className="loud tongue-button border-[3px] border-throat bg-throat px-7 pb-4 pt-3 text-loud-3 text-mint hover:bg-throat-2"
               >
                 Download for Mac
               </a>

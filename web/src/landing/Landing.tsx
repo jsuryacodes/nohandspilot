@@ -28,7 +28,7 @@ export function Landing() {
         <Journey runMs={stats?.totalMs.median} />
         <Safety />
         <Story />
-        <Phrasebook />
+        <Phrasebook stats={stats} />
         <Numbers stats={stats} />
         <GetIt />
       </main>

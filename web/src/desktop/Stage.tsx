@@ -169,7 +169,7 @@ function Dock({
               {running.includes(app) && app !== active && (
                 <span
                   aria-hidden
-                  className={`absolute size-1.5 rounded-full bg-ink ${wide ? 'left-0.5' : 'bottom-0.5'}`}
+                  className={`absolute rounded-full bg-ink ${wide ? '-left-1 h-4 w-[3px]' : '-bottom-1 h-[3px] w-4'}`}
                 />
               )}
             </button>

@@ -16,6 +16,7 @@ export interface Stats {
   failed: number;
   chains: number;
   sources: Partial<Record<'wispr' | 'voice' | 'bar', number>>;
+  days: { date: string; commands: number; ok: number }[];
   top: { id: string; count: number }[];
   matchMs: { median: number; p95: number }; // everything said
   ranMs: Times; // the ones that ran

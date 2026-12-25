@@ -36,7 +36,7 @@ export function Try() {
             tight
             empty={
               <p className="loud py-1 text-[clamp(2.5rem,min(5.6cqw,9dvh),5.25rem)] leading-none tracking-[-0.028em]">
-                <span className="quiet">Say something to</span> this Mac
+                Say something to this Mac
               </p>
             }
           />

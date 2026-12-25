@@ -28,8 +28,8 @@ const RULES = [
     text: 'It forgives a slip in “Telegram”. Everything else has to match word for word, and quitting an app takes its exact name.',
   },
   {
-    title: 'It gives your clipboard back',
-    text: 'When it has to borrow the clipboard, what you had copied goes back on it.',
+    title: 'What you say stays on your Mac',
+    text: 'It keeps a log of your commands there, for you. Dictation that isn’t for Pilot is never written down.',
   },
   {
     title: 'It listens for one word',
@@ -43,9 +43,10 @@ export function Safety() {
     <section aria-labelledby="safe-title" className="on-state tongue-big relative z-10 bg-gold">
       <div className="mx-auto max-w-[1432px] px-5 py-20 md:px-14 md:py-28">
         <h2 id="safe-title" className="loud max-w-[15ch] text-loud-1 text-balance">
-          <span className="quiet">When it isn’t sure,</span> it does nothing
+          When it isn’t sure, it does nothing
         </h2>
-        <div className="mt-12">
+        <div className="mt-14 md:mt-20">
+          <p className="mb-3 text-lead">Say this, for example:</p>
           <Sentence said={missed} />
           <p className="mt-4 text-body font-semibold">
             Chrome stays shut. It tells you which part it didn’t catch, and you can teach it there

@@ -5,10 +5,8 @@ import AVFoundation
 
 let sentences = [
     "Pilot, can you open Chrome, new tab, and search for Docker networking.",
-    "Pilot, play lofi beats on YouTube.",
-    "Pilot, show numbers.",
+    "Pilot, play lofi beats on YouTube, and show numbers.",
     "Pilot, click 3.",
-    "Pilot, pause the video.",
     "Pilot, could you please open the terminal in VS Code.",
     "Pilot, study mode.",
     "Pilot, click on the send button.",

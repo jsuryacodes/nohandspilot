@@ -5,26 +5,23 @@ import { count, type Stats } from '../stats';
 
 const pct = (part: number, whole: number) => Math.round((part / whole) * 100);
 
+const rate = (d: Stats['days'][number]) => pct(d.ok, d.commands);
+
 /** My own usage log from the four days of the challenge. Counts and timings only. */
 export function Numbers({ stats: s }: { stats?: Stats }) {
   return (
     <section id="numbers" aria-labelledby="numbers-title" className="bg-paper">
       <div className="mx-auto max-w-[1432px] px-5 py-20 md:px-14 md:py-28">
         <h2 id="numbers-title" className="loud max-w-[17ch] text-loud-1 text-balance">
-          {s ? (
-            <>
-              {count(s.commands)} <span className="quiet">commands in four days</span>
-            </>
-          ) : (
-            'Four days of commands'
-          )}
+          {s ? <>{count(s.commands)} commands in four days</> : 'Four days of commands'}
         </h2>
         {s && (
           <>
-            <p className="mt-6 max-w-[66ch] text-lead">
+            <p className="mt-6 max-w-[68ch] text-lead">
               That’s everything I said to Pilot during the challenge, 28 to 31 October 2026, on my
-              own Mac. {count(s.ok)} ran. The other {count(s.failed)} it didn’t catch, or couldn’t
-              do.
+              own Mac. {count(s.ok)} ran and {count(s.failed)} didn’t: mostly words it hadn’t been
+              taught, or a button it couldn’t find. On the first day {rate(s.days[0])}% ran; on the
+              last, {rate(s.days[s.days.length - 1])}%.
               {s.sample && ' (Sample data.)'}
             </p>
             <div className="mt-14 grid gap-x-16 gap-y-16 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
@@ -50,9 +47,10 @@ function Speed({ s }: { s: Stats }) {
     <figure>
       <h3 className="loud text-loud-2">Deciding takes a millisecond</h3>
       <p className="mt-3 max-w-[56ch] text-body">
-        From having the text to knowing what to do: {s.ranMs.median.toFixed(1)} ms in the middle,
-        for the commands that ran, and 95 in 100 within {s.ranMs.p95} ms. A miss is slower, because
-        Pilot also looks through the menus of the app in front before it gives up.
+        Median {s.ranMs.median.toFixed(1)} ms from having the text to knowing what to do, for the
+        commands that ran, and 95% took under {s.ranMs.p95} ms. Misses are slower, because Pilot
+        also searches the menus of the app in front. That was the version that won; the matcher has
+        become faster since.
       </p>
       <div
         role="img"
@@ -96,7 +94,7 @@ function Speed({ s }: { s: Stats }) {
         <span className="text-text-2">
           {b
             ? `${label(b)}: ${b.ran} ran, ${b.missed} didn’t`
-            : 'milliseconds, on a scale that stretches the small ones'}
+            : 'match time in milliseconds, log scale'}
         </span>
       </figcaption>
       <p className="mt-4 text-small">
@@ -146,24 +144,15 @@ function Loudest({ s }: { s: Stats }) {
 }
 
 function Wispr({ s }: { s: Stats }) {
-  const wispr = s.sources.wispr ?? 0;
   return (
-    <div className="mt-20 grid items-center gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
-      <div>
-        <h3 className="loud text-loud-2">Built by voice, too</h3>
-        <p className="mt-4 max-w-[46ch] text-lead">
-          Wispr Flow wrote {pct(wispr, s.commands)}% of those commands, and it’s how I wrote the
-          specs, prompts and commits for this project.
-        </p>
-      </div>
-      <img
-        src="/wispr-usage.webp"
-        alt="My Wispr Flow insights: 97 words per minute, in the top 3%, 87,712 words dictated, 14,094 fixes made by Flow, and 1,294 AI prompts"
-        width={1600}
-        height={1089}
-        loading="lazy"
-        className="w-full rounded-[14px_14px_34px_34px] border-[3px] border-ink"
-      />
+    <div className="mt-20 border-t-[2.5px] border-ink pt-8">
+      <h3 className="loud text-loud-1">87,712 words dictated</h3>
+      <p className="mt-5 max-w-[68ch] text-lead">
+        That’s my count in Wispr Flow by the end of the challenge, at 97 words a minute. The specs,
+        prompts and commits for this project are in there. Wispr also wrote{' '}
+        {pct(s.sources.wispr ?? 0, s.commands)}% of the commands above; the rest are from the first
+        days, when Pilot still ran what Apple’s recognizer heard.
+      </p>
     </div>
   );
 }

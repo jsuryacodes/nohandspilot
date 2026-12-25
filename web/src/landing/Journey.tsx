@@ -59,7 +59,7 @@ export function Journey({ runMs }: { runMs?: number }) {
     },
     {
       who: 'Wispr Flow writes it',
-      what: 'and pastes it, usually 0.4 seconds after you stop',
+      what: 'and pastes it, 0.4 seconds after you stop: the median of 2,598 of my dictations',
       cell: (i) => (
         <span className="text-[1.25rem] leading-snug">
           {i === 0 && '“Pilot, '}
@@ -102,7 +102,7 @@ export function Journey({ runMs }: { runMs?: number }) {
     },
     {
       who: 'Its hands do it',
-      what: runMs ? `${runMs} ms from text to done, in the middle of my log` : '',
+      what: runMs ? `Median ${runMs} ms from text to done, in my log` : '',
       cell: (i) => (
         <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 font-semibold">
           {steps
@@ -119,11 +119,11 @@ export function Journey({ runMs }: { runMs?: number }) {
     <section id="how" aria-labelledby="how-title" className="bg-paper">
       <div className="mx-auto max-w-[1432px] px-5 py-20 md:px-14 md:py-28">
         <h2 id="how-title" className="loud max-w-[14ch] text-loud-1 text-balance">
-          <span className="quiet">From your mouth</span> to your Mac
+          From your mouth to your Mac
         </h2>
         <p className="mt-6 max-w-[62ch] text-lead">
           Wispr Flow is the ears. Pilot takes the text it writes and turns it into keys and clicks,
-          by rules you can read. Take a sentence apart:
+          by rules you can read. No AI, no API keys. Take a sentence apart:
         </p>
         <div
           role="group"

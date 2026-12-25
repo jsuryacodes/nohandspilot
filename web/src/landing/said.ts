@@ -3,10 +3,8 @@
 /** What the hero plays once, until you take over. */
 export const SHOW = [
   'can you open Chrome, new tab, and search for Docker networking',
-  'play lofi beats on YouTube',
-  'show numbers',
+  'play lofi beats on YouTube, and show numbers',
   'click 3',
-  'pause the video',
 ];
 
 /** The sentences you can take apart in "From your mouth to your Mac". Each has a measured voice line. */

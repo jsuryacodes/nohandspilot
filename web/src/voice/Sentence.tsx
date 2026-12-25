@@ -104,7 +104,7 @@ export function Sentence({ said, lead, tight }: { said: Said; lead?: string; tig
 }
 
 /** Pilot's own messages have straight quotes; on screen they're set properly. */
-export const curly = (s: string) => s.replace(/"([^"]*)"/g, '“$1”');
+export const curly = (s: string) => s.replace(/"([^"]*)"/g, '“$1”').replace(/(\w)'(\w)/g, '$1’$2');
 
 const first = (line: Line) => ({ from: line.words[0].from, to: line.words[0].to });
 
@@ -128,9 +128,11 @@ function VoiceWord({
 }) {
   const cls = loud ? 'loud' : 'quiet';
   if (!line || !span) return <span className={cls}>{text}</span>;
-  const level = line.level.slice(Math.floor(span.from / STEP), Math.ceil(span.to / STEP));
+  // only what's been said so far, so the end that's still growing is a brush tip and not a cut
+  const to = Math.min(span.to, Math.max(span.from, at));
+  const level = line.level.slice(Math.floor(span.from / STEP), Math.ceil(to / STEP));
   const width = text.length * 24;
-  const heard = Math.max(0, Math.min(1, (at - span.from) / (span.to - span.from)));
+  const drawn = (width * (to - span.from)) / (span.to - span.from);
   return (
     <span
       className={`word ${cls}`}
@@ -143,9 +145,12 @@ function VoiceWord({
         className="word-voice"
         viewBox={`0 0 ${width} 40`}
         preserveAspectRatio="none"
-        style={{ clipPath: `inset(-20% ${(1 - heard) * 100}% -20% 0)` }}
       >
-        <path d={stroke(brush(thin(level, Math.max(8, Math.round(width / 9)))), width, 40, 2.4)} />
+        {level.length > 1 && (
+          <path
+            d={stroke(brush(thin(level, Math.max(4, Math.round(drawn / 9)))), drawn, 40, 2.4)}
+          />
+        )}
       </svg>
     </span>
   );
@@ -200,7 +205,7 @@ function Hands({ state, steps, results }: { state: PartState; steps: Step[]; res
 export function HandView({ hand, from = 0 }: { hand: Hand; from?: number }) {
   switch (hand.kind) {
     case 'app':
-      return <span>{hand.name}</span>;
+      return <span>opens {hand.name}</span>;
     case 'keys':
       return (
         <span className="inline-flex items-center gap-1">

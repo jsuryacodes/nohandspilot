@@ -57,29 +57,25 @@ export function Story() {
 function Video() {
   const [playing, setPlaying] = useState(false);
   return (
-    <div className="relative aspect-video overflow-hidden rounded-[14px_14px_44px_44px] border-[3px] border-ink">
+    <div className="overflow-hidden rounded-[14px_14px_44px_44px] border-[3px] border-ink">
       {playing ? (
         <iframe
           src={`https://www.youtube-nocookie.com/embed/${WINNING_VIDEO}?autoplay=1&rel=0`}
           title="The two-minute demo that won"
           allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-          className="absolute inset-0 size-full"
+          className="block aspect-video w-full"
         />
       ) : (
-        <button
-          type="button"
-          onClick={() => setPlaying(true)}
-          className="group absolute inset-0 size-full"
-        >
+        <button type="button" onClick={() => setPlaying(true)} className="group block w-full">
           <img
             src="/winning-video.webp"
             alt="Me, submitting this project to the challenge by voice"
             width={1072}
             height={603}
             loading="lazy"
-            className="size-full object-cover"
+            className="aspect-video w-full object-cover"
           />
-          <span className="loud tongue-button absolute bottom-5 left-5 flex items-center gap-3 bg-tongue px-6 pb-4 pt-3 text-loud-3 text-throat group-hover:bg-tongue-light md:bottom-8 md:left-8">
+          <span className="loud flex items-center gap-3 bg-tongue px-6 pb-5 pt-4 text-loud-3 text-throat group-hover:bg-tongue-light">
             <Icon d={Glyph.play} className="size-6 fill-current" />
             Play the 2-minute demo
           </span>

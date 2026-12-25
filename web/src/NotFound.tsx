@@ -9,9 +9,7 @@ export function NotFound() {
         No Hands Pilot
       </a>
       <div className="my-auto py-16">
-        <h1 className="loud text-loud-1">
-          <span className="quiet">Didn’t catch</span> that page
-        </h1>
+        <h1 className="loud text-loud-1">Didn’t catch that page</h1>
         <p className="mt-6 max-w-[48ch] text-lead">
           There’s nothing at {location.pathname}. Say it again, or go somewhere that exists:
         </p>

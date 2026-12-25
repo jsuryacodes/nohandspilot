@@ -223,9 +223,12 @@
   }
   .part[data-state='next'],
   .part[data-state='doing'],
-  .part[data-state='draft'],
-  .part[data-state='mac'] {
+  .part[data-state='draft'] {
     background: var(--color-tongue-light);
+  }
+  /* understood, but only a real Mac can do it: an outline, never filled */
+  .part[data-state='mac'] {
+    box-shadow: inset 0 0 0 2.5px var(--color-throat);
   }
   .part[data-state='doing']::before {
     transform: scaleX(0.9);

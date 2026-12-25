@@ -6,7 +6,7 @@ export const SETUP: { title: string; text: ReactNode }[] = [
     title: 'Open it',
     text: (
       <>
-        Unzip the latest release and move Pilot to Applications. Apple hasn’t notarized it, so macOS
+        Unzip the latest release and move Pilot to Applications. It isn’t notarized yet, so macOS
         stops the first launch: go to System Settings, Privacy &amp; Security, and choose{' '}
         <b>Open Anyway</b>.
       </>
