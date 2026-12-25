@@ -68,7 +68,7 @@ const Missed = ({ told }: { told: Told }) => {
   return (
     <>
       Nothing ran: Pilot does all of a sentence or none of it.
-      {tip && !tip.includes('{') && <> The closest thing it knows is “{tip}”.</>}
+      {tip && <> The closest thing it knows is “{tip.replace(/\{\w+\}/g, '…')}”.</>}
     </>
   );
 };

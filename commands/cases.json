@@ -157,7 +157,8 @@
         { "text": "Pilot, search for the best pizza", "app": "Google Chrome", "actions": [{ "kind": "keys", "keys": "cmd+l" }, { "kind": "type", "text": "the best pizza" }, { "kind": "keys", "keys": "enter" }] },
         { "text": "Pilot, study mode", "actions": [{ "kind": "openApp", "app": "Google Chrome" }, { "kind": "keys", "keys": "cmd+t" }, { "kind": "openApp", "app": "Claude" }, { "kind": "keys", "keys": "cmd+n" }] },
         { "text": "Pilot, can you reduce the volume?", "actions": [{ "kind": "media", "key": "volumeDown" }] },
-        { "text": "Pilot, open a fresh tab", "app": "Google Chrome", "actions": null, "suggestion": true, "why": "a miss comes with the closest phrase" }
+        { "text": "Pilot, open a fresh tab", "app": "Google Chrome", "actions": null, "suggestion": "new tab", "why": "a miss comes with the closest phrase" },
+        { "text": "Pilot, open blorp", "actions": null, "suggestion": "open {app}", "why": "of equally close phrases, the one that adds least; it used to say \"open privacy settings\"" }
       ]
     },
     {

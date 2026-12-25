@@ -591,10 +591,10 @@ public final class Brain {
     /// For "Didn't catch": the phrase sharing the most words with what was said.
     private func suggest(_ segment: String, app: String?) -> String? {
         let said = Set(canon(tokenize(segment)).filter { !$0.filler }.map(\.norm))
-        var best: (phrase: String, score: Int)?
+        var best: (phrase: String, score: Int, extra: Int)?   // of equals, the one that needs the fewest words (or a number) you didn't say
         for p in phrases where p.cmd.app == nil || p.cmd.app == app {
-            let score = p.words.reduce(0) { said.contains($1) ? $0 + 1 : $0 }
-            if score > (best?.score ?? 0) { best = (p.cmd.phrases.first ?? "", score) }
+            let score = p.words.reduce(0) { said.contains($1) ? $0 + 1 : $0 }, extra = p.words.count - score + (p.pattern.contains { $0.norm == "{n}" } ? 1 : 0)
+            if score > 0, (score, -extra) > (best?.score ?? 0, -(best?.extra ?? 0)) { best = (p.cmd.phrases.first ?? "", score, extra) }
         }
         return best?.phrase
     }

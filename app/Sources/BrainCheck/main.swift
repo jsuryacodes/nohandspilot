@@ -60,7 +60,7 @@ for group in list["groups"] as! [Object] {
         if let actions = c["actions"] { expect(name, steps.isEmpty ? NSNull() : steps.flatMap(\.actions).map(\.json), actions) }
         if let p = c["plan"] { expect(name, plan.json, p) }
         if let readback = c["readback"] { expect("readback of " + name, shown(brain.readback(text, plan).parts, steps), readback) }
-        if let some = c["suggestion"] { expect("suggestion for " + name, suggestion != nil, some) }
+        if let some = c["suggestion"] { expect("suggestion for " + name, suggestion ?? "", some) }
     }
 }
 

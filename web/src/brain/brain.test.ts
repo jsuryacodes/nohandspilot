@@ -18,7 +18,7 @@ interface Case {
   actions?: object[] | null;
   plan?: object;
   readback?: string;
-  suggestion?: boolean;
+  suggestion?: string;
 }
 const KEYS = 'text app trigger wake typos taught why actions plan readback suggestion'.split(' ');
 
@@ -72,8 +72,7 @@ describe.each(list.groups as { name: string; cases: Case[] }[])('$name', ({ case
       expect(steps.length ? steps.flatMap((s) => s.actions) : null).toEqual(actions);
     if (c.plan) expect(outline(plan)).toEqual(c.plan);
     if (readback !== undefined) expect(shown(b.readback(text, plan), steps)).toBe(readback);
-    if (suggestion)
-      expect(plan.kind === 'unmatched' ? plan.suggestion : undefined).toEqual(expect.any(String));
+    if (suggestion) expect(plan.kind === 'unmatched' && plan.suggestion).toBe(suggestion);
   });
 });
 

@@ -782,11 +782,14 @@ export class Brain {
         .filter((t) => !t.filler)
         .map((t) => t.norm),
     );
-    let best: { phrase: string; score: number } | undefined;
+    // of equals, the one that needs the fewest words (or a number) you didn't say
+    let best: { phrase: string; score: number; extra: number } | undefined;
     for (const p of this.phrases) {
       if (p.cmd.app !== undefined && p.cmd.app !== app) continue;
       const score = p.words.reduce((n, w) => (said.has(w) ? n + 1 : n), 0);
-      if (score > (best?.score ?? 0)) best = { phrase: p.cmd.phrases[0] ?? '', score };
+      const extra = p.words.length - score + (p.pattern.some((t) => t.norm === '{n}') ? 1 : 0);
+      if (score && (!best || score > best.score || (score === best.score && extra < best.extra)))
+        best = { phrase: p.cmd.phrases[0] ?? '', score, extra };
     }
     return best?.phrase;
   }

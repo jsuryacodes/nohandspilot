@@ -113,7 +113,21 @@ rebuild. Keep the clone where it is: Pilot reads `commands/commands.json` from i
 
 ## Speed
 
-<!-- benchmark -->
+Working out what a sentence means, on 1,151 real ones from my usage log (Apple M2 Pro):
+
+| Milliseconds | Median | p95 |
+|---|---|---|
+| Sentences that ran, version that won | 0.269 | 2.601 |
+| Sentences that ran, now | **0.020** | 0.114 |
+| After a pause, as in real use, version that won | 0.526 | 3.698 |
+| After a pause, now | **0.115** | 0.463 |
+
+Both versions make the same plan for all 30,155 test inputs except 13, where a comma before "and" used to break a chain.
+
+This is a replay of the matcher alone. Timed inside the app during the challenge, a command that ran took a median 1.0 ms,
+and a miss could take 100 ms or more, because Pilot also reads the front app's menus before it gives up. Wispr Flow's own
+transcription, about 0.4 s, isn't in any of these. [docs/benchmark.md](docs/benchmark.md) has the method, and a correction to a number
+I got wrong the first time.
 
 ## Known limits
 
