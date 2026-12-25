@@ -2,6 +2,18 @@
 
 Newest first. Each entry matches a commit on `main`.
 
+## 25 Dec: The redesign, finished on `redesign-v2` (not pushed)
+- **Mac app 2.0**, every screen: the readback hangs from the notch (listening, writing, doing, done, missed, failed), a
+  command bar that shows what a sentence would do as you type, numbers, the menu, a phrasebook, Settings and a first-run
+  guide. main.swift is split up, logs rotate, and `Pilot --render` draws every state.
+- **Website**: landing page, /try, 404 and phones, on the same Brain. The winning site is kept at /v1.
+- **Matcher** 13 times faster with the same plans on 30,155 inputs (docs/benchmark.md). One list of cases for both languages,
+  35 app tests, 22 browser tests with accessibility checks, and CI.
+- **Fixed on the way:** a comma before "and" broke chains; "No Hands Pilot" could never take back a wake; hints after a miss
+  were far-fetched; "Get it for Mac" led to an empty page.
+- **Not tried with a real voice yet:** the wake word, Wispr's pastes and clicking, in the new app. docs/testing.md has the list.
+- Before and after: docs/design/before, docs/design/after.
+
 ## 25 Dec: Redesign started (branch `redesign-v2`, not pushed)
 - The live version (a553a03) is tagged `v1-hackathon-winner`, on this Mac only.
 - Three visual directions written down, "Out loud" chosen: docs/design/directions.md, system.md, two sketches,

@@ -8,7 +8,8 @@ In code the tokens live in `web/src/index.css` (website) and `app/Sources/Pilot/
 1. **The sentence is the interface.** What you said stays on screen as the biggest thing, and it's what
    fills in as the work gets done. No separate toast, list or spinner.
 2. **Weight is meaning.** A word Pilot used is loud. A word it skipped is quiet. The matcher decides which
-   (`Readback.Word.used`), never the designer.
+   (`Readback.Word.used`), never the designer. Headlines are all loud. Two exceptions, each about talking: the
+   story on the front page, and the list of what I said most, where louder means more often.
 3. **The ground is the state.** Pink, mint or gold always means something. Nothing is coloured to look nice.
 4. **One ink.** Everything that isn't a state is drawn in one ink on plain ground: windows, icons, charts, keys.
 
@@ -94,6 +95,7 @@ it's your microphone's, or a level measured from macOS's own voice reading the e
 | Done | mint, with a tick | | Done in 0.4 s |
 | Missed | gold. The missed part is the ink turned inside out (gold on throat, wavy underline); the others go thin, because nothing ran | | Nothing ran, and the closest thing it knows |
 | Failed | gold. Parts already done stay mint, the failed one is inside out | | the reason, and what to say next |
+| Only a real Mac can (website) | an outline, never filled | | On your Mac: what it does |
 | Needs a permission | gold | | what to turn on, and where |
 
 One-step commands that worked stay small: one line, 1.4 s. You say "scroll down" a lot.
