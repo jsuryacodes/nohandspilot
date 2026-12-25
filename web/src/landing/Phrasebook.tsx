@@ -53,7 +53,7 @@ export function Phrasebook({ stats }: { stats?: Stats }) {
                 setAll(false);
                 document.getElementById(`${id}-${next}`)?.focus();
               }}
-              className={`rounded-[4px] pb-1 text-loud-3 ${a === app ? 'loud border-b-4 border-ink' : 'border-b-4 border-transparent font-medium hover:border-ink/40'}`}
+              className={`pb-1 text-loud-3 ${a === app ? 'loud border-b-4 border-ink' : 'border-b-4 border-transparent font-medium hover:border-ink/40'}`}
             >
               {SHORT[a] ?? a}
             </button>
