@@ -62,7 +62,7 @@ import Testing
     }
 }
 
-@Suite struct WakeWord {
+@Suite struct WakePastes {
     let t = Date(timeIntervalSince1970: 1000)
 
     @Test func ordinaryDictationIsLeftAlone() {

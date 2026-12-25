@@ -34,7 +34,7 @@ final class WakeWord {
     // Measured on this Mac (29 Oct): Wispr's mic is on 0.35–0.38 s after its link or its fn key.
     private let wisprMicDelay = 0.37
     /// How Apple's recognizer writes "Pilot". "Violet" came up twice on 70 of your recordings; "Pilots" / "Pilot's" too.
-    private static let names: Set<String> = ["pilot", "pilots", "pilate", "pilates", "violet"]
+    static let names: Set<String> = ["pilot", "pilots", "pilate", "pilates", "violet"]
 
     static let needsPermission = "Turn on the Microphone and Speech Recognition for Pilot in Settings"
 
@@ -200,25 +200,32 @@ final class WakeWord {
     /// The name, said to Pilot: not the "pilot" in the project's name, "No Hands Pilot", however the recognizer writes
     /// "no hands" ("hand", "hans", "hens", "and", "nohands"; checked on 31 Oct with Indian English voices). Looks at
     /// the two words on each side of it.
-    private static func calls(_ words: [String], at i: Int) -> Bool {
+    static func calls(_ words: [String], at i: Int) -> Bool {
         guard names.contains(words[i]) else { return false }
         return !(words[max(0, i - 2)..<i] + words[(i + 1)..<min(words.count, i + 3)]).contains { w in
             ["no", "know", "and", "ands", "ends"].contains(w) || w.hasPrefix("han") || w.hasPrefix("hen") || w.hasSuffix("hands")
         }
     }
 
+    /// After waking: the recognizer has corrected "Pilot" to the project's name. Stricter than `calls`, because a command may
+    /// follow the name by now: "Pilot, mute and pause" has an "and" next to it and must go on.
+    static func isProjectName(_ words: [String]) -> Bool {
+        words.contains(where: names.contains) && !words.indices.contains { calls(words, at: $0) }
+            && words.contains { $0.hasPrefix("han") || $0.hasPrefix("hen") || $0.hasSuffix("hands") }
+    }
+
     /// Only ever looks for the name. Nothing else in the transcript is kept past this function.
     private func heard(_ segments: [String]) {
-        guard mode == .listening else { return }
+        guard mode != .dictation else { return }
         let split = segments.flatMap { $0.split(separator: " ") }.map { $0.lowercased().filter(\.isLetter) }   // a final result can hold "Pilot scroll" in one segment
         guard split != words else { return }
         words = split
         lastChange = Date()
         if mode == .command {   // the first second after waking: was it "No Hands Pilot" after all? Nothing else is read
-            if Date() < checkUntil, words.contains(where: Self.names.contains), !words.indices.contains(where: { Self.calls(words, at: $0) }) { cancelWake() }
+            if Date() < checkUntil, Self.isProjectName(words) { cancelWake() }
             return
         }
-        guard mode == .listening, words.indices.contains(where: { Self.calls(words, at: $0) }) else { return }
+        guard words.indices.contains(where: { Self.calls(words, at: $0) }) else { return }
         wake()
     }
 
